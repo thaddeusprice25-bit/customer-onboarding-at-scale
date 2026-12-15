@@ -1,0 +1,831 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Onboarding health console</title>
+<meta name="claude:search" content="An interactive customer onboarding console that scores account health from Salesforce, Gainsight and SAP reports and flags churn risk. A person filters 1,500 sample accounts, opens an account for its score breakdown and AI read, builds a two-week outreach plan by touch tier, imports CSV reports and exports delta files back to each system. Clean white interface (black in dark mode) with serif headings and hairline risk-by-stage bars, like a customer success platform or CSM command center.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#000000);--p1:light-dark(#f7f7f6,#0d0d0d);--p2:light-dark(#efefed,#1b1b1b);--ln:light-dark(#e5e5e2,#262626);--ink:light-dark(#111111,#f2f2f2);--mu:light-dark(#6b6b6b,#9b9b9b);--rose:light-dark(#111111,#f2f2f2);--dusk:light-dark(#9a9a9a,#6e6e6e);--crit:light-dark(#b42318,#f04438);--risk:light-dark(#c4620a,#f79009);--watch:light-dark(#b3b3b0,#575757);--good:light-dark(#2b2b2b,#cfcfcf);--serif:Newsreader,Georgia,serif}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,-apple-system,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:var(--serif);font-weight:400;line-height:1.1;margin:0;letter-spacing:-.01em}
+h3{font-weight:500}
+button,input,select,textarea{font:inherit;color:inherit}
+a{color:var(--rose)}
+:focus-visible{outline:2px solid var(--rose);outline-offset:2px}
+.band{padding-block:clamp(24px,3.5vw,48px);padding-inline:max(4vw,16px)}
+.wrap{max-width:1240px;margin-inline:auto}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 94%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--ln)}
+.top .wrap{display:flex;flex-wrap:wrap;align-items:center;gap:10px 20px;padding:10px max(4vw,16px)}
+.brand{display:flex;align-items:center;gap:10px;font-weight:600;white-space:nowrap}
+.brand span{color:var(--mu);font-weight:400}
+.brand svg{color:var(--ink)}
+nav{display:flex;gap:4px;flex:1;overflow-x:auto}
+@media(max-width:760px){nav{order:3;flex:1 1 100%}}
+nav a{flex:none;color:var(--mu);text-decoration:none;padding:10px 12px;border-radius:8px;white-space:nowrap;font-size:15px}
+nav a:hover{color:var(--ink);background:var(--p1)}
+nav a[aria-current=page]{color:var(--ink);background:none;box-shadow:inset 0 -2px 0 var(--ink);border-radius:0}
+.seg{display:inline-flex;background:var(--p1);border:1px solid var(--ln);border-radius:10px;padding:3px;gap:2px;align-items:center}
+.seg>span{font-size:13px;color:var(--mu);padding:0 8px}
+.seg button{border:0;background:none;padding:8px 12px;border-radius:7px;cursor:pointer;color:var(--mu);font-size:14px;min-height:36px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.seg button:disabled{opacity:.45;cursor:not-allowed}
+</style>
+<header class="top">
+  <div class="wrap">
+    <div class="brand">
+      <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><rect x="1" y="1" width="20" height="20" rx="5" fill="currentColor"/><path d="M6 14 L9.5 10.5 L12.5 13 L16.5 8" fill="none" stroke="var(--bg)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Northlight <span>Onboarding</span>
+    </div>
+    <nav id="nav" aria-label="Views">
+      <a href="#today">Today</a><a href="#accounts">Accounts</a><a href="#plan">Outreach plan</a><a href="#sources">Data sources</a><a href="#model">Scoring model</a>
+    </nav>
+    <div class="seg" role="group" aria-label="AI engine">
+      <span>AI engine</span>
+      <button id="engRules" aria-pressed="true">Rules</button>
+      <button id="engClaude" aria-pressed="false" title="Live Claude reviews">Claude</button>
+    </div>
+  </div>
+</header>
+
+<main>
+<style>
+.view[hidden]{display:none}
+.hero{background:var(--bg)}
+.kick{color:var(--mu);margin:0 0 10px;font-size:15px}
+.hero h1{font-size:clamp(34px,4.8vw,54px);max-width:20ch}
+.lede{color:var(--mu);margin:12px 0 0;font-size:16px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:20px 28px;border-top:1px solid var(--ln);padding-top:22px;margin-top:30px}
+.kpi{border-left:1px solid var(--ln);padding-left:16px}
+.kpi b{display:block;font:400 clamp(30px,3.2vw,42px)/1.05 var(--serif);font-variant-numeric:lining-nums tabular-nums}
+.kpi span{color:var(--mu);font-size:14px}
+.kpi.hot b{color:var(--crit)}
+.chartbox{margin-top:44px}
+.ch{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:8px 16px;margin-bottom:14px}
+.ch h2{font-size:24px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:14px;color:var(--mu)}
+.legend i,.sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:0}
+.stagechart{display:grid;gap:0;border-top:1px solid var(--ln)}
+.srow{display:grid;grid-template-columns:120px minmax(0,1fr) 52px 92px;gap:16px;align-items:center;padding:13px 0;border-bottom:1px solid var(--ln);font-size:15px}
+.srow .sn{color:var(--ink)}
+.sbar{display:flex;gap:2px;height:8px}
+.sbar i{display:block;height:100%;border-radius:1px;cursor:pointer;transition:opacity .15s}
+.sbar:hover i{opacity:.55}.sbar i:hover,.sbar i:focus-visible{opacity:1}
+.srow .sc{text-align:right;font-variant-numeric:tabular-nums}
+.srow .sr{text-align:right;color:var(--crit);font-size:14px;font-variant-numeric:tabular-nums}
+.srow .sr.z{color:var(--mu)}
+.note{font-size:13px;color:var(--mu);margin:12px 0 0}
+@media(max-width:600px){.srow{grid-template-columns:96px minmax(0,1fr) 40px;gap:10px}.srow .sr{display:none}}
+.c-crit{background:var(--crit)}.c-risk{background:var(--risk)}.c-watch{background:var(--watch)}.c-good{background:var(--good)}
+@media(max-width:640px){.stagechart{gap:4px}.col .lab{font-size:11px;writing-mode:vertical-rl;transform:rotate(180deg);min-height:6.5em;margin-inline:auto}.seg2{font-size:11px}}
+</style>
+<section id="v-today" class="view">
+  <div class="band hero"><div class="wrap">
+    <p class="kick" id="heroDate"></p>
+    <h1 id="heroTitle"></h1>
+    <p class="lede" id="heroSub"></p>
+    <div class="kpis" id="kpis"></div>
+    <div class="chartbox">
+      <div class="ch"><h2>Where risk sits</h2>
+        <div class="legend"><span><i class="c-crit"></i>Critical</span><span><i class="c-risk"></i>At risk</span><span><i class="c-watch"></i>Watch</span><span><i class="c-good"></i>Healthy</span></div></div>
+      <div id="stageChart" class="stagechart" aria-label="Account health by lifecycle stage"></div>
+      <p class="note">Sample data, fictional accounts.</p>
+    </div>
+  </div></div>
+
+<style>
+.two{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:20px}
+@media(max-width:900px){.two{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--bg);border:1px solid var(--ln);border-radius:12px;padding:22px}
+.ch a{font-size:14px}
+.queue{list-style:none;margin:0;padding:0}
+.queue li{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 0;border-top:1px solid var(--ln);cursor:pointer}
+.queue li:hover .qn{text-decoration:underline}
+.av{width:36px;height:36px;border-radius:50%;background:var(--p2);display:grid;place-items:center;font-size:13px;font-weight:600;color:var(--ink)}
+.pill{display:inline-flex;align-items:center;justify-content:center;font-size:13px;font-weight:600;border-radius:999px;padding:2px 10px;white-space:nowrap}
+.pP1{background:color-mix(in srgb,var(--crit) 12%,transparent);color:var(--crit)}.pP2{background:var(--p2);color:var(--ink)}.pP3{background:transparent;border:1px solid var(--ln);color:var(--mu)}
+.qn{font-weight:600;transition:color .15s}
+.qw{color:var(--mu);font-size:14px;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.score{font:400 26px/1 var(--serif);text-align:right;font-variant-numeric:tabular-nums}
+.score small{display:block;font:400 12px Inter,sans-serif;color:var(--mu);margin-top:3px}
+.brief{font-size:16px;line-height:1.6}
+.brief p{margin:0 0 10px}
+.brief .src{font-size:13px;color:var(--mu)}
+.sub{font-size:17px;margin:18px 0 8px}
+.upc{display:grid;gap:8px}
+.upc div{display:flex;justify-content:space-between;gap:10px;font-size:15px;padding:11px 0;border-top:1px solid var(--ln);cursor:pointer}
+.upc div:hover b{text-decoration:underline}
+.upc b{font-weight:600}
+.btn{font-family:Inter,system-ui,sans-serif;border:1px solid var(--ln);background:var(--bg);color:var(--ink);border-radius:10px;padding:10px 16px;cursor:pointer;min-height:44px;font-size:15px}
+.btn:hover{border-color:var(--dusk)}
+.btn.pri{background:var(--ink);border-color:var(--ink);color:var(--bg);font-weight:600}
+.btn.sm{min-height:36px;padding:6px 12px;font-size:14px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+</style>
+  <div class="band"><div class="wrap two">
+    <div class="card"><div class="ch"><h2>Priority queue</h2><a href="#accounts">All accounts</a></div><ol id="queue" class="queue"></ol></div>
+    <div class="card"><div class="ch"><h2>This week</h2><button id="briefBtn" class="btn sm">Rewrite with Claude</button></div><div id="brief" class="brief"></div><h3 class="sub">Coming up</h3><div id="upcoming" class="upc"></div></div>
+  </div></div>
+</section>
+
+<style>
+.vh{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:12px 20px}
+.vh h1{font-size:clamp(32px,3.8vw,46px)}
+.vh p{margin:8px 0 0;color:var(--mu)}
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin:26px 0 18px}
+.filters input,.filters select,.inp{background:var(--bg);border:1px solid var(--ln);border-radius:8px;padding:9px 12px;min-height:44px;font-size:16px}
+.filters input{flex:1 1 220px}
+.filters select{flex:0 1 auto}
+table{border-collapse:collapse;width:100%}
+th{font-size:13px;font-weight:500;color:var(--mu);text-align:left;padding:12px 10px;border-bottom:1px solid var(--ln);white-space:nowrap}
+th:first-child,td:first-child{padding-left:0}
+th button{all:unset;cursor:pointer}
+th button:focus-visible{outline:2px solid var(--rose)}
+td{padding:14px 10px;border-bottom:1px solid var(--ln);font-size:15px;vertical-align:middle;font-variant-numeric:tabular-nums}
+tbody tr{cursor:pointer}
+tbody tr:hover{background:var(--p1)}
+tbody tr:hover .acct{text-decoration:underline}
+.acct{font-weight:500}
+.acct small{display:block;font-weight:400;color:var(--mu);font-size:13px}
+.hb{display:flex;align-items:center;gap:10px;min-width:120px}
+.hb .bar{flex:1;height:3px;background:var(--p2);border-radius:2px;overflow:hidden}
+.hb .bar i{display:block;height:100%;border-radius:3px}
+.hb b{width:24px;text-align:right;font-weight:500}
+.bl{font-size:12px;color:var(--mu);display:block}
+.up{color:var(--ink)}.dn{color:var(--crit)}.bl2{color:var(--mu)}
+.flagc{font-size:14px;white-space:nowrap}
+.pager{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:14px;color:var(--mu);font-size:14px}
+.tablewrap{overflow-x:auto;border-top:1px solid var(--ink)}
+.tablewrap table{min-width:980px}
+.empty{padding:40px 20px;text-align:center;color:var(--mu)}
+</style>
+<section id="v-accounts" class="view" hidden>
+  <div class="band"><div class="wrap">
+    <div class="vh"><div><h1>Accounts</h1><p id="acctSub"></p></div>
+      <button id="bulkPlan" class="btn">Add P1 in view to plan</button></div>
+    <div class="filters">
+      <input id="fq" type="search" placeholder="Search name, ID, contact or AE" aria-label="Search accounts">
+      <select id="fband" aria-label="Health band"><option value="">All bands</option><option value="crit">Critical</option><option value="risk">At risk</option><option value="watch">Watch</option><option value="good">Healthy</option></select>
+      <select id="ftier" aria-label="Touch tier"><option value="">All tiers</option><option value="1">High touch</option><option value="2">Guided</option><option value="3">Scaled</option></select>
+      <select id="fstage" aria-label="Lifecycle stage"><option value="">All stages</option></select>
+      <select id="fpri" aria-label="Priority"><option value="">All priorities</option><option>P1</option><option>P2</option><option>P3</option></select>
+      <select id="fflag" aria-label="Flag"><option value="">Any flag</option></select>
+    </div>
+    <div class="tablewrap"><table><thead><tr id="thead"></tr></thead><tbody id="tbody"></tbody></table></div>
+    <div class="pager"><span id="pinfo"></span><span><button id="pprev" class="btn sm">Previous</button> <button id="pnext" class="btn sm">Next</button></span></div>
+  </div></div>
+</section>
+
+<style>
+.planbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.planbar label{color:var(--mu);font-size:14px;display:flex;align-items:center;gap:8px;margin-right:6px}
+.planbar .inp{width:76px}
+.wk{margin-top:36px}
+.wk h2{font-size:22px}
+.week{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border-top:1px solid var(--ink);margin-top:12px}
+@media(max-width:900px){.week{grid-template-columns:repeat(5,minmax(230px,1fr));overflow-x:auto;scroll-snap-type:x mandatory}.day{scroll-snap-align:start}}
+.day{padding:14px 14px 18px;border-left:1px solid var(--ln);min-height:150px;display:flex;flex-direction:column}
+.day:first-child{border-left:0;padding-left:0}
+.dh{display:flex;justify-content:space-between;align-items:flex-end;gap:8px}
+.dw{display:block;font-size:13px;color:var(--mu)}
+.dn2{font:400 30px/1 var(--serif);font-variant-numeric:lining-nums}
+.day.today .dw{color:var(--crit)}
+.dh .hrs{font-size:13px;color:var(--mu);font-variant-numeric:tabular-nums}
+.load{height:2px;background:var(--ln);margin:10px 0 4px;overflow:hidden}
+.load i{display:block;height:100%;background:var(--ink)}
+.load.over i{background:var(--crit)}
+.it{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:start;padding:11px 0;border-bottom:1px solid var(--ln);font-size:14px}
+.it:last-child{border-bottom:0}
+.it.done{opacity:.45}
+.it.done .ia{text-decoration:line-through}
+.it input{width:17px;height:17px;margin:2px 0 0;accent-color:var(--ink)}
+.it .in{font-weight:500;cursor:pointer;display:block;line-height:1.3}
+.it .in:hover{text-decoration:underline}
+.it .ich{display:block;font-size:12px;color:var(--mu);margin-top:2px}
+.it .ia{color:var(--mu);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.4;margin-top:4px}
+.x{border:0;background:none;color:var(--mu);cursor:pointer;font-size:18px;line-height:1;padding:2px 6px;border-radius:6px;min-width:32px;min-height:32px;opacity:.6}
+.x:hover{color:var(--ink);background:var(--p2);opacity:1}
+.td{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:7px;vertical-align:1px}
+.t1{background:var(--crit)}.t2{background:var(--watch)}.t3{background:var(--good)}
+.later{margin-top:36px}
+.later h2{font-size:22px;margin:0 0 4px}
+.lgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));column-gap:28px;border-top:1px solid var(--ink);margin-bottom:24px}
+.lgrid .it{border-bottom:1px solid var(--ln)}
+.free{font-size:13px;color:var(--mu);padding-top:10px}
+</style>
+<section id="v-plan" class="view" hidden>
+  <div class="band"><div class="wrap">
+    <div class="vh"><div><h1>Outreach plan</h1><p id="planSub"></p></div>
+      <div class="planbar">
+        <label for="cap">Hours a day <input id="cap" class="inp" type="number" min="1" max="10" step="0.5" value="6"></label>
+        <button id="autoBuild" class="btn pri">Fill with P1 accounts</button>
+        <button id="clearDone" class="btn">Clear done</button>
+        <button id="exportPlan" class="btn">Export</button>
+      </div></div>
+    <div id="weeks"></div>
+    <div class="later" id="later"></div>
+  </div></div>
+</section>
+
+<style>
+.srcs{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:28px;margin-top:30px}
+.src{border-top:1px solid var(--ink);padding-top:16px}
+.src h2{font-size:24px;display:flex;align-items:center;gap:10px}
+.src .dot{width:8px;height:8px;border-radius:50%}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:0 14px;font-size:14px;margin:12px 0 16px}
+.kv dt,.kv dd{padding:7px 0;border-bottom:1px solid var(--ln)}
+.kv dt{color:var(--mu)}.kv dd{margin:0;text-align:right;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.drop{display:block;border:1px dashed var(--dusk);border-radius:8px;padding:18px 14px;text-align:center;color:var(--mu);font-size:14px;cursor:pointer;transition:border-color .15s,background .15s}
+.drop b{display:block;color:var(--ink);font-weight:500;margin-bottom:2px}
+.drop.on,.drop:hover{border-color:var(--ink);background:var(--p1);color:var(--ink)}
+.drop input{display:none}
+.linkb{border:0;background:none;padding:10px 0;color:var(--ink);text-decoration:underline;text-underline-offset:3px;cursor:pointer;font-size:14px;min-height:44px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.sec{border-top:1px solid var(--ink);padding-top:18px;margin-top:52px}
+.sec>h2{font-size:24px;margin-bottom:6px}
+.log{font-size:14px}
+.log div{padding:11px 0;border-bottom:1px solid var(--ln);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.log span{color:var(--mu)}
+.exp .opts{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;margin:16px 0}
+.exp .opts label{display:flex;gap:8px;align-items:center;font-size:15px}
+.exp .opts input[type=checkbox]{width:18px;height:18px;accent-color:var(--ink)}
+.prev th,.prev td{font-size:13px;padding:9px 14px 9px 0;white-space:nowrap}
+.owned{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:20px 28px;margin-top:28px;font-size:14px}
+.owned div{border-top:1px solid var(--ln);padding-top:12px}
+.owned b{display:block;margin-bottom:4px;font-weight:500}
+.owned span{color:var(--mu)}
+</style>
+<section id="v-sources" class="view" hidden>
+  <div class="band"><div class="wrap">
+    <div class="vh"><div><h1>Data sources</h1><p>Rows match on each system's own record ID.</p></div>
+      <div class="row"><button id="resetDemo" class="btn">Reload sample data</button><button id="clearAll" class="btn">Start empty</button></div></div>
+    <div class="srcs" id="srcs"></div>
+    <div class="sec">
+      <h2>Import log</h2>
+      <div class="log" id="log"></div>
+    </div>
+    <div class="sec exp">
+      <h2>Write back</h2>
+      <p style="margin:0;color:var(--mu)">Only fields this console owns, keyed on each record ID.</p>
+      <div class="opts">
+        <div class="seg" role="group" aria-label="Target system"><button data-sys="sf" aria-pressed="true">Salesforce</button><button data-sys="gs" aria-pressed="false">Gainsight</button><button data-sys="sap" aria-pressed="false">SAP</button></div>
+        <label><input type="checkbox" id="onlyChanged" checked> Only records changed since last export</label>
+      </div>
+      <p id="expInfo" style="margin:0 0 10px"></p>
+      <div class="scroll"><table class="prev" id="expPrev"></table></div>
+      <div class="row" style="margin-top:18px"><button id="expDl" class="btn pri">Download CSV</button><button id="expCopy" class="btn">Copy</button><button id="expMark" class="btn">Mark as exported</button></div>
+      <div class="owned" id="owned"></div>
+    </div>
+  </div></div>
+</section>
+
+<style>
+.mgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px 48px;margin-top:30px}
+.sec.m0{margin-top:0}
+@media(max-width:900px){.mgrid{grid-template-columns:minmax(0,1fr)}}
+.wt{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:14px 0;border-bottom:1px solid var(--ln)}
+.wt:last-child{border-bottom:0}
+.wt label{font-weight:500}
+.wt small{grid-column:1/-1;color:var(--mu);font-size:13px}
+.wt input{grid-column:1/-1;width:100%;accent-color:var(--ink);height:28px}
+.wt output{font:400 24px var(--serif)}
+.dist{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:10px;height:180px;align-items:end;margin-top:28px;border-bottom:1px solid var(--ln)}
+.dist div{border-radius:1px 1px 0 0;position:relative;width:46%;margin-inline:auto}
+.dist div span{position:absolute;top:-20px;left:0;right:0;text-align:center;font-size:12px;color:var(--mu)}
+.dax{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px;font-size:12px;color:var(--mu);text-align:center;margin-top:6px}
+.thr{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:16px;font-size:14px;color:var(--mu)}
+.matrix{width:100%;min-width:720px}
+.matrix td{vertical-align:top;font-size:14px;line-height:1.45;cursor:default}
+.matrix td:first-child{font-weight:500;white-space:nowrap}
+.matrix tr:hover{background:none}
+.rules{columns:2 300px;column-gap:24px;font-size:14px;margin:0;padding:0;list-style:none}
+.rules li{break-inside:avoid;padding:12px 0;border-bottom:1px solid var(--ln)}
+.rules b{display:block;font-weight:500}
+.rules span{color:var(--mu)}
+</style>
+<section id="v-model" class="view" hidden>
+  <div class="band"><div class="wrap">
+    <div class="vh"><div><h1>Scoring model</h1><p>Scores, tiers and flags update as you move a weight.</p></div><button id="resetW" class="btn">Reset weights</button></div>
+    <div class="mgrid">
+      <div class="sec m0"><h2>Health score weights</h2><div id="weights"></div></div>
+      <div class="sec m0"><div class="ch"><h2>Score distribution</h2><span class="note" style="margin:0" id="distNote"></span></div>
+        <div class="dist" id="dist"></div><div class="dax" id="dax"></div>
+        <div class="thr"><span><i class="sw c-crit"></i>Critical 0 to 34</span><span><i class="sw c-risk"></i>At risk 35 to 54</span><span><i class="sw c-watch"></i>Watch 55 to 74</span><span><i class="sw c-good"></i>Healthy 75 to 100</span></div>
+        <p class="note">Tiers: High touch under 55, Guided 55 to 74, Scaled 75 and up.</p>
+      </div>
+    </div>
+    <div class="sec"><h2>Touch-point playbook</h2>
+      <div class="scroll"><table class="matrix" id="matrix"></table></div></div>
+    <div class="sec"><h2>What gets flagged</h2>
+      <ul class="rules" id="rules"></ul></div>
+  </div></div>
+</section>
+</main>
+
+<style>
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:40}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(600px,100%);background:var(--bg);border-left:1px solid var(--ln);z-index:41;overflow-y:auto;padding:22px 22px 60px}
+.scrim[hidden],.drawer[hidden]{display:none}
+.dtop{display:flex;justify-content:space-between;gap:12px;align-items:start}
+.dtop h2{font-size:clamp(24px,3vw,32px);font-weight:500}
+.ids{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;font-size:12px}
+.ids span{background:var(--p1);border:1px solid var(--ln);border-radius:6px;padding:3px 8px;color:var(--mu)}
+.ids b{color:var(--ink);font-weight:500}
+.steps{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:3px;margin:18px 0 6px}
+.steps i{height:5px;border-radius:3px;background:var(--p2)}
+.steps i.on{background:var(--dusk)}.steps i.cur{background:var(--ink)}
+.stepl{display:flex;justify-content:space-between;font-size:13px;color:var(--mu)}
+.big{display:flex;align-items:center;gap:20px;margin:18px 0;padding:18px 0;border-block:1px solid var(--ln)}
+.big .n{font:400 64px/1 var(--serif)}
+.big .m{font-size:14px;color:var(--mu);line-height:1.5}
+.big .m b{color:var(--ink)}
+.cmp{display:grid;gap:10px}
+.cmp div{display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:4px 10px;align-items:center;font-size:14px}
+.cmp .bar{grid-column:1/-1;height:4px;background:var(--p2);border-radius:3px;overflow:hidden}
+.cmp .bar i{display:block;height:100%;border-radius:3px}
+.cmp span{color:var(--mu);font-size:12px}
+.cmp b{text-align:right}
+.dsec{margin-top:24px}
+.dsec h3{font-size:18px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.sig{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px}
+.sig div{background:var(--p1);border-radius:10px;padding:10px 12px;font-size:14px}
+.sig span{display:block;color:var(--mu);font-size:12px}
+.sig b{font-weight:600}
+.sig em{font-style:normal;font-size:11px;color:var(--dusk)}
+.ai{background:var(--p1);border:0;border-radius:14px;padding:16px}
+.ai .who{font-size:13px;color:var(--mu);margin-bottom:8px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.ai p{margin:0 0 12px;line-height:1.6}
+.fl{display:grid;gap:8px}
+.fl div{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;font-size:14px;align-items:start}
+.sev{font-size:12px;font-weight:600;padding:2px 8px;border-radius:6px;white-space:nowrap}
+.s3{background:var(--crit);color:#fff}.s2{background:var(--risk);color:#1a0f1f}.s1{background:var(--p2);color:var(--ink)}.s0{background:transparent;border:1px solid var(--ln);color:var(--ink)}
+.pl{list-style:none;padding:0;margin:0;display:grid;gap:6px}
+.pl li{display:grid;grid-template-columns:70px 78px minmax(0,1fr);gap:8px;font-size:14px;padding:8px 10px;background:var(--p1);border-radius:8px}
+.pl li span{color:var(--mu)}
+textarea.notes{width:100%;min-height:90px;background:var(--p1);border:1px solid var(--ln);border-radius:10px;padding:10px;font-size:16px;resize:vertical}
+.spin{display:inline-block;width:14px;height:14px;border:2px solid var(--ln);border-top-color:var(--ink);border-radius:50%;animation:sp 1s linear infinite;vertical-align:-2px;margin-right:6px}
+@keyframes sp{to{transform:rotate(360deg)}}
+#tip{position:fixed;pointer-events:none;z-index:60;background:var(--ink);color:var(--bg);font-size:13px;padding:8px 10px;border-radius:8px;max-width:240px;line-height:1.4}
+#tip[hidden]{display:none}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:70;background:var(--ink);color:var(--bg);padding:10px 14px;border-radius:12px;font-size:15px;display:flex;gap:12px;align-items:center;max-width:calc(100% - 32px)}
+#toast[hidden]{display:none}
+#toast button{border:0;background:none;color:var(--bg);text-decoration:underline;font-weight:600;cursor:pointer;min-height:36px}
+.modal{position:fixed;inset:0;z-index:80;display:grid;place-items:center;background:rgba(10,4,12,.7);padding:16px}
+.modal[hidden]{display:none}
+.modal .card{width:min(720px,100%);background:var(--bg)}
+.modal textarea{width:100%;height:260px;background:var(--bg);border:1px solid var(--ln);border-radius:10px;padding:10px;font:13px/1.4 ui-monospace,Menlo,monospace}
+</style>
+<div class="scrim" id="scrim" hidden></div>
+<aside class="drawer" id="drawer" hidden aria-label="Account detail" tabindex="-1"></aside>
+<div id="tip" hidden></div>
+<div id="toast" role="status" hidden></div>
+<div class="modal" id="modal" hidden><div class="card"><div class="ch"><h2 id="mTitle">Copy</h2><button class="x" id="mClose" aria-label="Close">×</button></div><p class="note" style="margin:0 0 10px">Downloads are not available in this view, so the file contents are below. Copy and save them as a .csv file.</p><textarea id="mText" readonly></textarea><div class="row"><button class="btn pri" id="mCopy">Copy to clipboard</button></div></div></div>
+
+<script>
+{
+/* ---------- utilities ---------- */
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let seed=20261215;
+const rnd=()=>{seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const pick=a=>a[Math.floor(rnd()*a.length)];
+const rint=(a,b)=>a+Math.floor(rnd()*(b-a+1));
+const clamp=(v,a=0,b=100)=>Math.max(a,Math.min(b,v));
+const TODAY=new Date();TODAY.setHours(0,0,0,0);
+const addDays=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
+const fmtD=d=>d.toLocaleDateString('en-US',{month:'short',day:'numeric'});
+const iso=d=>d&&!isNaN(d)?`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`:'';
+const pdate=v=>{v=String(v||'').trim();if(!v)return null;let d=/^\d{4}-\d{2}-\d{2}$/.test(v)?new Date(v+'T00:00:00'):/^\d{8}$/.test(v)?new Date(`${v.slice(0,4)}-${v.slice(4,6)}-${v.slice(6)}T00:00:00`):new Date(v);return isNaN(d)?null:(d.setHours(0,0,0,0),d)};
+const money=n=>n>=1e6?'$'+(n/1e6).toFixed(n>=1e7?1:2)+'M':n>=1e3?'$'+Math.round(n/1e3)+'K':'$'+Math.round(n);
+const fmtN=n=>n.toLocaleString('en-US');
+const store={get(k,d){try{const v=localStorage.getItem('ohc.'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('ohc.'+k,JSON.stringify(v))}catch(e){}}};
+
+/* ---------- model constants ---------- */
+const STAGES=['Handoff','Kickoff','Configuration','Training','Go-live','Adoption','Steady state','Renewal'];
+const PHASE=s=>s<=4?'Onboarding':s===5?'Adoption':s===6?'Steady state':'Renewal';
+const EXPU=[0,.04,.12,.3,.55,.72,.8,.8];
+const BANDS=[{k:'crit',n:'Critical'},{k:'risk',n:'At risk'},{k:'watch',n:'Watch'},{k:'good',n:'Healthy'}];
+const bandOf=s=>s>=75?BANDS[3]:s>=55?BANDS[2]:s>=35?BANDS[1]:BANDS[0];
+const BCOL={crit:'var(--crit)',risk:'var(--risk)',watch:'var(--watch)',good:'var(--good)'};
+const TIERS=['','High touch','Guided','Scaled'];
+const tierOf=s=>s<55?1:s<75?2:3;
+const DEFW={ad:35,su:25,bi:20,on:20};
+let W={...DEFW,...store.get('weights',{})};
+const COMPS=[{k:'ad',n:'Product adoption',src:'Gainsight',d:'Seat use against what is normal for the stage, feature adoption, login trend'},{k:'su',n:'Support and sentiment',src:'Salesforce',d:'Open cases, Sev 1 escalations, latest NPS, champion changes, days since contact'},{k:'bi',n:'Billing and orders',src:'SAP',d:'Days past due, credit block, order value trend'},{k:'on',n:'Onboarding progress',src:'Salesforce',d:'Days behind the go-live plan, weighted heavier before go-live'}];
+
+/* ---------- sample data ---------- */
+const A1=['North','Cedar','Iron','Harbor','Summit','Blue','Granite','Silver','Prairie','Lake','Copper','Red','Pine','Atlas','Beacon','Delta','Keystone','Liberty','Meridian','Oak','Pioneer','Quarry','Ridge','Sterling','Tide','Union','Vantage','West','Bright','Crescent','Falcon','Gulf','High','Lone','Mesa','Orchard','Pacific','River','Stone','Timber'];
+const A2=['line','field','bridge','point','gate','works','crest','haven','brook','view','wood','ford','vale','port','mark','wave','light','peak','well','stead'];
+const A3=[['Logistics','Transportation'],['Health','Healthcare'],['Foods','Food and beverage'],['Manufacturing','Manufacturing'],['Energy','Energy'],['Financial','Financial services'],['Dental Group','Healthcare'],['Freight','Transportation'],['Hospitality','Hospitality'],['Labs','Life sciences'],['Supply','Distribution'],['Construction','Construction'],['Retail','Retail'],['Medical','Healthcare'],['Analytics','Technology'],['Fabrication','Manufacturing'],['Credit Union','Financial services'],['Distribution','Distribution'],['Packaging','Manufacturing'],['Pharmacy','Healthcare']];
+const REG=['South Central','Northeast','Southeast','Midwest','Mountain','West','Canada'];
+const AES=['Dana Whitfield','Marcus Ohene','Priya Raman','Leo Castellanos','Grace Tanaka','Owen Brandt','Imani Brooks','Sofia Lindqvist'];
+const FIRST=['Ava','Ben','Carla','Deshawn','Elena','Femi','Gabe','Hana','Isaac','Jada','Kofi','Lena','Mateo','Nora','Omar','Paige','Quinn','Rosa','Sam','Tara','Uma','Vic','Wes','Yara','Zane'];
+const LAST=['Alvarez','Bishop','Chen','Duarte','Ellis','Fischer','Grant','Hale','Ibarra','Jensen','Kaur','Lowe','Moreno','Nakamura','Okafor','Patel','Reyes','Shah','Turner','Vance','Wright','Young'];
+const person=()=>pick(FIRST)+' '+pick(LAST);
+const B62='0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
+const sfid=()=>'001'+Array.from({length:15},()=>B62[Math.floor(rnd()*62)]).join('');
+const gsid=()=>'1P02'+Array.from({length:32},()=>'0123456789ABCDEF'[Math.floor(rnd()*16)]).join('');
+const SW=[.06,.08,.13,.1,.07,.17,.27,.12];
+const pickStage=()=>{let x=rnd(),c=0;for(let i=0;i<SW.length;i++){c+=SW[i];if(x<c)return i}return 6};
+
+function gen(i,used){
+  let name,suf;do{suf=pick(A3);name=pick(A1)+pick(A2)+' '+suf[0]}while(used.has(name));used.add(name);
+  const r=Math.min(1,Math.pow(rnd(),1.6)*1.15),st=pickStage();
+  const arr=Math.round(Math.exp(9.1+rnd()*2.4+(rnd()<.1?1.1:0))/500)*500;
+  const seats=Math.max(5,Math.round(arr/rint(700,1400))),term=pick([12,12,24,36]);
+  const gl=arr>150000?120:arr>50000?90:60;
+  const rg=[[0,9],[6,20],[18,gl*.7],[gl*.5,gl],[gl*.85,gl*1.3]];
+  let since,rd;
+  if(st<=4){since=Math.round(rg[st][0]+rnd()*(rg[st][1]-rg[st][0]));rd=term*30-since}
+  else if(st===5){since=Math.round(gl+10+rnd()*80);rd=term*30-since}
+  else if(st===6){rd=rint(121,Math.max(140,term*30-150));since=term*30-rd}
+  else{rd=rint(8,120);since=term*30-rd}
+  const e=EXPU[st],util=st===0?0:clamp(e*(1.2-r*.95+(rnd()-.5)*.25),0,1);
+  const dpd=rnd()<r*.6?Math.round(8+r*75*rnd()):0;
+  const champ=st>=1&&rnd()<r*.3;
+  const handoff=addDays(TODAY,-since);
+  return{id:'a'+i,name,industry:suf[1],region:pick(REG),ae:pick(AES),contact:person(),champOld:champ?person():'',
+    sfId:sfid(),gsid:gsid(),sapNo:String(100000+i*7+rint(0,6)).padStart(10,'0'),
+    stage:st,arr,seats,active:Math.round(seats*util),term,handoff,goLive:addDays(handoff,gl),renewal:addDays(TODAY,rd),
+    behind:Math.max(0,Math.round((r*48+rnd()*12-14)*[.1,.3,.7,1,1,.8,.6,.6][st])),
+    feat:st===0?0:Math.round(clamp(e*100*(1.15-r*.85)+rnd()*8)),
+    trend:st<=1?0:Math.round((rnd()-.4)*18-r*42),
+    cases:Math.max(0,Math.round(r*5+rnd()*2.2-.6)),esc:rnd()<r*.4?(rnd()<.3?2:1):0,
+    nps:st<=1?null:Math.round(clamp(9.8-r*6.5+(rnd()-.5)*2.5,0,10)),champ,
+    lastContact:Math.round(rnd()*12+r*r*52),
+    dpd,overdue:dpd?Math.round(arr/12*(1+rint(0,2))/10)*10:0,hold:dpd>45&&rnd()<.55,orderTrend:Math.round((rnd()-.45)*24-r*28),
+    delta:Math.round((rnd()-.5)*6+(r>.5?-rnd()*14:rnd()*5)),
+    has:{sf:true,gs:true,sap:true},
+    mod:{sf:addDays(TODAY,-rint(0,14)),gs:addDays(TODAY,-rint(0,3)),sap:addDays(TODAY,-rint(0,7))}};
+}
+function sample(){seed=20261215;const u=new Set();return Array.from({length:1500},(_,i)=>gen(i,u))}
+
+/* ---------- scoring ---------- */
+function comps(a){
+  const c={ad:null,su:null,bi:null,on:null};
+  if(a.has.gs&&a.stage>0){const e=EXPU[a.stage],u=a.seats?a.active/a.seats:0;c.ad=clamp(clamp(u/e*85)*.6+clamp(a.feat/(e*100)*85)*.25+clamp(50+a.trend*1.2)*.15)}
+  if(a.has.sf){
+    c.su=clamp(100-Math.max(0,a.cases-1)*7-a.esc*18-(a.champ?22:0)-Math.max(0,a.lastContact-30)*.6+(a.nps==null?0:(a.nps-7)*5));
+    c.on=clamp(100-a.behind*(a.stage<=4?1.7:.6)-(a.stage<=4&&a.lastContact>21?8:0))}
+  if(a.has.sap)c.bi=clamp(100-a.dpd*.9-(a.hold?30:0)-(a.orderTrend<0?-a.orderTrend*.5:0));
+  return c}
+const ACT={'Champion change':'Book an intro with the new contact and re-confirm success criteria.','Go-live slipping':'Run a recovery call to reset the timeline and clear blockers.','Usage drop':'Pull the user list and set a working session with the admins.','Low seat use':'Offer role-based training to the inactive users.','Billing friction':'Sync with the AE and AR first, then raise the balance gently with the sponsor.','Open escalation':'Confirm the escalation owner and send the customer a status note.','Detractor':'Call the respondent to close the loop on their score.','Gone quiet':'Re-engage with a short check-in and one specific ask.','Renewal exposed':'Build a value recap and get the exec sponsor on a call.','Expansion signal':'Hand to the AE with usage proof for an expansion talk.'};
+function analyze(a){
+  const F=[],u=a.seats?a.active/a.seats:0,s=a.score;
+  if(a.has.sf&&a.champ)F.push({label:'Champion change',sev:3,why:`${a.champOld||'The original champion'} left. ${a.contact} has not been walked through the plan yet.`});
+  if(a.has.sf&&a.stage<=4&&a.behind>=14)F.push({label:'Go-live slipping',sev:a.behind>30?3:2,why:`${a.behind} days behind the ${fmtD(a.goLive)} target and still in ${STAGES[a.stage]}.`});
+  if(a.has.gs&&a.stage>=4&&a.trend<=-25)F.push({label:'Usage drop',sev:3,why:`Logins are down ${-a.trend}% against the prior 30 days.`});
+  if(a.has.gs&&a.stage>=5&&u<.35)F.push({label:'Low seat use',sev:2,why:`Only ${a.active} of ${a.seats} licensed seats are active.`});
+  if(a.has.sap&&(a.dpd>30||a.hold))F.push({label:'Billing friction',sev:a.hold?3:2,why:a.hold?`On credit block in SAP with ${money(a.overdue)} open for ${a.dpd} days.`:`${money(a.overdue)} is ${a.dpd} days past due.`});
+  if(a.has.sf&&a.esc>0)F.push({label:'Open escalation',sev:2,why:`${a.esc} Sev 1 escalation${a.esc>1?'s':''} in the last 90 days and ${a.cases} case${a.cases===1?'':'s'} open.`});
+  if(a.has.sf&&a.nps!=null&&a.nps<=6)F.push({label:'Detractor',sev:2,why:`Their latest NPS response was a ${a.nps}.`});
+  if(a.has.sf&&a.lastContact>=45)F.push({label:'Gone quiet',sev:2,why:`Nothing logged with them in ${a.lastContact} days.`});
+  if(a.rd<=120&&s<60)F.push({label:'Renewal exposed',sev:3,why:`Renews ${fmtD(a.renewal)}, ${a.rd} days out, at a health score of ${s}.`});
+  if(s>=78&&u>=.85&&a.stage>=5)F.push({label:'Expansion signal',sev:0,why:`${Math.round(u*100)}% of seats in use, so there is room to grow.`});
+  F.sort((x,y)=>y.sev-x.sev);a.flags=F;
+  const neg=F.filter(f=>f.sev>0),sev=neg.reduce((t,f)=>t+f.sev,0);
+  const arrW=clamp((Math.log10(Math.max(a.arr,1e4))-4)/1.7,0,1)*18;
+  const ren=a.rd<=120?(120-a.rd)/120*14:0,tr=a.delta<0?Math.min(10,-a.delta*.8):0;
+  a.pri=Math.round(clamp((100-s)*.5+arrW+ren+tr+Math.min(18,sev*3)));
+  a.P=a.pri>=62?'P1':a.pri>=42?'P2':'P3';
+  a.pattern=F.some(f=>f.label==='Usage drop')&&F.some(f=>f.label==='Billing friction');
+  a.lead=neg.length?ACT[neg[0].label]:(F.length?ACT[F[0].label]:a.stage<=4?'Milestone check-in on the next deliverable.':'Routine check-in, no action pending.');
+  if(!neg.length)a.summary=s>=75?(a.stage<=4?`On track for go-live on ${fmtD(a.goLive)}. Nothing needs attention.`:'Stable usage, no open issues, nothing needs attention.'):`No single trigger, but the overall score has drifted to ${s}. A routine check-in is enough for now.`;
+  else a.summary=neg.slice(0,2).map(f=>f.why).join(' ')+(a.pattern?' Falling usage plus late payment is the combination that most often comes before a non-renewal.':'');
+}
+function compute(a){
+  a.comp=comps(a);let t=0,w=0;for(const k in a.comp)if(a.comp[k]!=null){t+=a.comp[k]*W[k];w+=W[k]}
+  a.score=w?Math.round(t/w):50;a.partial=!(a.has.sf&&a.has.gs&&a.has.sap);
+  a.band=bandOf(a.score);a.tier=tierOf(a.score);a.rd=Math.round((a.renewal-TODAY)/864e5);analyze(a)}
+
+function planFor(a){
+  const neg=a.flags.find(f=>f.sev>0),first=neg?ACT[neg.label]:a.lead,bill=a.flags.some(f=>f.label==='Billing friction');
+  let S;
+  if(a.tier===1)S=[{d:0,ch:'Call',act:first,h:.5},{d:1,ch:'Internal',act:bill?'Sync with the AE and AR on the open balance.':'Align with the AE and support on account history.',h:.25},{d:4,ch:'Exec',act:'Sponsor check-in to confirm priorities and owners.',h:.5},{d:9,ch:'Session',act:a.stage<=4?'Working session to clear the current milestone.':'Admin working session on adoption gaps.',h:1},{d:20,ch:'Review',act:'Re-score and decide whether to stay high touch.',h:.25}];
+  else if(a.tier===2)S=[{d:0,ch:'Email',act:first,h:.25},{d:3,ch:'Call',act:'Follow-up call on the open item.',h:.5},{d:14,ch:'Review',act:a.stage<=4?'Milestone review against the go-live plan.':'Success review with the main contact.',h:.5}];
+  else S=[{d:0,ch:'Automated',act:neg?first:'Lifecycle email for the current stage.',h:.1},{d:7,ch:'Webinar',act:'Invite to group training or office hours.',h:.1},{d:30,ch:'Digest',act:'Monthly usage digest.',h:.05}];
+  if(a.rd<=120&&a.tier<3)S.splice(2,0,{d:6,ch:'Renewal',act:'Draft the value recap for the renewal conversation.',h:.5});
+  return S}
+
+/* ---------- state ---------- */
+let accounts=[],byId=new Map(),bySf=new Map(),byGs=new Map(),bySap=new Map();
+let plan=store.get('plan',null),notes=store.get('notes',{}),exported=store.get('exported',{sf:{},gs:{},sap:{}}),importLog=[];
+let cap=store.get('cap',6),engine='rules',aiCache={},SAMPLE=null,DL=null,openId=null;
+const index=()=>{byId=new Map(accounts.map(a=>[a.id,a]));bySf=new Map(accounts.map(a=>[a.sfId,a]));byGs=new Map(accounts.filter(a=>a.gsid).map(a=>[a.gsid,a]));bySap=new Map(accounts.filter(a=>a.sapNo).map(a=>[a.sapNo,a]))};
+const recompute=()=>{accounts.forEach(compute)};
+
+/* ---------- plan scheduling ---------- */
+const isWk=d=>d.getDay()>0&&d.getDay()<6;
+const nextWk=d=>{let x=new Date(d);while(!isWk(x))x=addDays(x,1);return x};
+const START=nextWk(TODAY);
+const days=(()=>{const out=[];let d=addDays(START,-((START.getDay()+6)%7));for(let i=0;out.length<10;i++){if(isWk(d))out.push(new Date(d));d=addDays(d,1)}return out})();
+const loadOn=k=>plan.filter(p=>p.date===k).reduce((t,p)=>t+p.h,0);
+function schedule(a,steps){
+  const items=[];
+  for(const s of steps){let d=nextWk(addDays(START,s.d)),n=0;while(loadOn(iso(d))+s.h>cap&&n<8){d=nextWk(addDays(d,1));n++}
+    const it={k:Math.random().toString(36).slice(2,9),a:a.id,date:iso(d),ch:s.ch,act:s.act,h:s.h,done:false};plan.push(it);items.push(it)}
+  return items}
+const inPlan=id=>plan.some(p=>p.a===id&&!p.done);
+function autoBuild(limit){
+  const win=new Set(days.filter(d=>d>=TODAY||iso(d)===iso(START)).map(iso));
+  const room=()=>[...win].reduce((t,k)=>t+Math.max(0,cap-loadOn(k)),0);
+  let n=0;
+  for(const a of accounts.filter(a=>a.P==='P1'&&!inPlan(a.id)).sort((x,y)=>y.pri-x.pri)){
+    if(n>=limit||room()<2.5)break;schedule(a,planFor(a).filter(s=>s.d<=14));n++}
+  savePlan();return n}
+const savePlan=()=>store.set('plan',plan);
+const nextTouch=a=>{const p=plan.filter(x=>x.a===a.id&&!x.done).sort((x,y)=>x.date<y.date?-1:1)[0];return p?p.date:''};
+
+/* ---------- capabilities ---------- */
+(async()=>{try{if(window.claude?.use){SAMPLE=await window.claude.use('sample');DL=await window.claude.use('downloads')}}catch(e){}
+  if(!SAMPLE){const b=$('#engClaude');b.disabled=true;b.title='Live Claude reviews work when this page is opened on claude.ai'}
+  renderBriefBtn()})();
+async function saveFile(name,data){
+  if(DL){try{await DL.save({filename:name,data});toast(`Saved ${name}`);return true}catch(e){if(e&&/declin|cancel|abort/i.test(String(e.code||e.message||'')))return false}}
+  $('#mTitle').textContent=name;$('#mText').value=data;$('#modal').hidden=false;return true}
+$('#mClose').onclick=()=>$('#modal').hidden=true;
+$('#mCopy').onclick=async()=>{try{await navigator.clipboard.writeText($('#mText').value);toast('Copied')}catch(e){$('#mText').select();toast('Select all and copy')}};
+
+/* ---------- toast & tooltip ---------- */
+let tt;
+function toast(msg,undo){const t=$('#toast');t.innerHTML=`<span>${esc(msg)}</span>${undo?'<button id="undo">Undo</button>':''}`;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,undo?6000:2600);if(undo)$('#undo').onclick=()=>{undo();t.hidden=true}}
+const tip=$('#tip');
+const showTip=(e,html)=>{tip.innerHTML=html;tip.hidden=false;const r=tip.getBoundingClientRect();tip.style.left=Math.min(innerWidth-r.width-8,e.clientX+12)+'px';tip.style.top=Math.max(8,e.clientY-r.height-12)+'px'};
+
+/* ---------- Today ---------- */
+function renderToday(){
+  const n=accounts.length;
+  const hr=new Date().getHours();$('#heroDate').textContent=(hr<12?'Good morning':hr<17?'Good afternoon':'Good evening')+'. '+TODAY.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'});
+  if(!n){$('#heroTitle').textContent='No accounts loaded yet';$('#heroSub').textContent='Import a Salesforce onboarding report on the Data sources view to start, then add Gainsight and SAP reports to complete each score.';$('#kpis').innerHTML='';$('#stageChart').innerHTML='';$('#queue').innerHTML='<li class="empty">Nothing to prioritize yet.</li>';$('#brief').innerHTML='';$('#upcoming').innerHTML='';return}
+  const p1=accounts.filter(a=>a.P==='P1'),p1arr=p1.reduce((t,a)=>t+a.arr,0),open=p1.filter(a=>!inPlan(a.id)).length;
+  $('#heroTitle').textContent=`${fmtN(p1.length)} accounts need you this week`;
+  $('#heroSub').textContent=`${money(p1arr)} in ARR. `+(open?`${fmtN(open)} not on your plan yet.`:'All of them are on your plan.');
+  const tot=accounts.reduce((t,a)=>t+a.arr,0),avg=Math.round(accounts.reduce((t,a)=>t+a.score,0)/n),low=accounts.filter(a=>a.score<55),lowArr=low.reduce((t,a)=>t+a.arr,0);
+  const gl=accounts.filter(a=>a.stage<=4&&(a.goLive-TODAY)/864e5<=30&&a.goLive>=TODAY).length,rn=accounts.filter(a=>a.rd<=120&&a.score<55).length;
+  const K=[[fmtN(n),`accounts, ${money(tot)}`],[avg,'average health'],[fmtN(low.length),`below 55, ${money(lowArr)}`,1],[fmtN(gl),'go-lives in 30 days'],[fmtN(rn),'renewals at risk',1]];
+  $('#kpis').innerHTML=K.map(k=>`<div class="kpi${k[2]?' hot':''}"><b>${esc(k[0])}</b><span>${esc(k[1])}</span></div>`).join('');
+  const M=STAGES.map((s,i)=>{const L=accounts.filter(a=>a.stage===i);return{s,i,n:L.length,b:BANDS.map(b=>{const x=L.filter(a=>a.band.k===b.k);return{...b,c:x.length,arr:x.reduce((t,a)=>t+a.arr,0)}})}});
+  const mxS=Math.max(1,...M.map(m=>m.n)),ORD=['crit','risk','watch','good'];
+  $('#stageChart').innerHTML=M.map(m=>{const rk=m.b[0].c+m.b[1].c;return `<div class="srow"><span class="sn">${esc(m.s)}</span><span class="sbar" style="width:${m.n/mxS*100}%">${ORD.map(k=>m.b.find(b=>b.k===k)).map(b=>b.c?`<i class="c-${b.k}" tabindex="0" role="button" aria-label="${esc(m.s)}, ${b.n}, ${b.c} accounts" data-st="${m.i}" data-b="${b.k}" data-t="${esc(m.s)} · ${b.n}<br>${b.c} accounts, ${money(b.arr)}" style="flex:${b.c} 1 0"></i>`:'').join('')}</span><span class="sc">${m.n}</span><span class="sr${rk?'':' z'}">${rk?rk+' at risk':'none at risk'}</span></div>`}).join('');
+  $$('.sbar i').forEach(el=>{el.onmousemove=e=>showTip(e,el.dataset.t);el.onmouseleave=()=>tip.hidden=true;el.onclick=el.onkeydown=e=>{if(e.type==='keydown'&&e.key!=='Enter'&&e.key!==' ')return;tip.hidden=true;Object.assign(F,{q:'',band:el.dataset.b,tier:'',stage:el.dataset.st,pri:'',flag:''});syncFilters();page=0;location.hash='accounts'}});
+  const Q=[...accounts].sort((x,y)=>y.pri-x.pri).slice(0,10);
+  const ini=n=>String(n||'?').split(/\s+/).map(w=>w[0]||'').slice(0,2).join('').toUpperCase();
+  $('#queue').innerHTML=Q.map(a=>`<li data-id="${a.id}"><span class="pill p${a.P}">${a.P}</span><span class="av" aria-hidden="true">${esc(ini(a.contact))}</span><span><span class="qn">${esc(a.name)}</span><span class="qw">${esc(a.contact||'No contact')} · ${esc(a.flags[0]?a.flags[0].label:'On track')}</span></span><span class="score" style="color:${BCOL[a.band.k]}">${a.score}<small>${money(a.arr)}</small></span></li>`).join('');
+  $$('#queue li').forEach(li=>li.onclick=()=>openDrawer(li.dataset.id));
+  if(!briefClaude)$('#brief').innerHTML=rulesBrief();
+  const gls=accounts.filter(a=>a.stage<=4&&(a.goLive-TODAY)/864e5<=30&&a.goLive>=TODAY).sort((x,y)=>x.goLive-y.goLive);
+  const behind=gls.filter(a=>a.behind>=14).length,ren=accounts.filter(a=>a.rd<=60).sort((x,y)=>x.rd-y.rd),renLow=ren.filter(a=>a.score<55).length;
+  $('#upcoming').innerHTML=`<div data-go="gl"><span><b>${gls.length}</b> go-lives in the next 30 days</span><span class="dn">${behind} slipping</span></div><div data-go="rn"><span><b>${ren.length}</b> renewals in the next 60 days</span><span class="dn">${renLow} under 55</span></div><div data-go="ch"><span><b>${accounts.filter(a=>a.champ).length}</b> champion changes</span><span class="bl" style="display:inline">View</span></div>`;
+  $$('#upcoming div').forEach(d=>d.onclick=()=>{Object.assign(F,{q:'',band:'',tier:'',stage:'',pri:'',flag:''});if(d.dataset.go==='gl')F.flag='Go-live slipping';if(d.dataset.go==='rn')F.flag='Renewal exposed';if(d.dataset.go==='ch')F.flag='Champion change';syncFilters();page=0;location.hash='accounts'});
+}
+let briefClaude=false;
+function rulesBrief(){
+  const p1=accounts.filter(a=>a.P==='P1'),cnt={};
+  p1.forEach(a=>a.flags.filter(f=>f.sev>0).forEach(f=>cnt[f.label]=(cnt[f.label]||0)+1));
+  const top=Object.entries(cnt).sort((x,y)=>y[1]-x[1]);
+  const pat=accounts.filter(a=>a.pattern&&a.rd<=180);
+  const ren=accounts.filter(a=>a.rd<=60&&a.score<55).sort((x,y)=>y.arr-x.arr);
+  const big=p1.sort((x,y)=>y.arr-x.arr).slice(0,3);
+  return `<p>The most common trigger in the P1 group is <b>${esc(top[0]?top[0][0].toLowerCase():'none')}</b> (${top[0]?top[0][1]:0} accounts)${top[1]?`, followed by ${esc(top[1][0].toLowerCase())} (${top[1][1]})`:''}. Batch those conversations where you can.</p>
+  <p>${ren.length?`${ren.length} renewal${ren.length>1?'s':''} inside 60 days score under 55. The largest is ${esc(ren[0].name)} at ${money(ren[0].arr)}, renewing ${fmtD(ren[0].renewal)}.`:'No renewal inside 60 days scores under 55.'} ${pat.length?`${pat.length} accounts renewing within six months show both a usage drop and late payment, which is worth raising with the AEs this week.`:''}</p>
+  <p>Largest P1 accounts: ${big.map(a=>`${esc(a.name)} (${money(a.arr)})`).join(', ')}.</p>`}
+function renderBriefBtn(){const b=$('#briefBtn');b.hidden=!(engine==='claude'&&SAMPLE)}
+$('#briefBtn').onclick=async()=>{
+  const b=$('#briefBtn');b.disabled=true;$('#brief').innerHTML='<p><span class="spin"></span>Claude is reading the top 25 accounts</p>';
+  const top=[...accounts].sort((x,y)=>y.pri-x.pri).slice(0,25).map(compact);
+  try{const v=await SAMPLE(`You write a Monday-morning brief for an onboarding specialist who manages about 1,500 B2B accounts. Below are the 25 highest-priority accounts with health scores (0-100), touch tier, lifecycle stage, ARR and risk flags. Write 3 short paragraphs in plain, direct language like an experienced customer success lead: what pattern stands out, which 3 to 5 accounts to call first and why, and one thing to raise with the account executives. No headings, no bullet points, no em dashes, no hype words. Under 170 words.\n\nAccounts:\n${JSON.stringify(top)}`,{modelTier:'default'});
+    briefClaude=true;$('#brief').innerHTML=String(v.text||'').split(/\n\s*\n/).filter(Boolean).map(p=>`<p>${esc(p.trim())}</p>`).join('')+'<p class="src">Written by Claude from the current scores. Check names and figures against the account before acting.</p>'}
+  catch(e){$('#brief').innerHTML=rulesBrief();toast(e&&e.code==='rate_limited'?'Claude is busy, try again in a minute':'Claude could not write the brief, showing the rules version')}
+  b.disabled=false};
+
+/* ---------- Accounts ---------- */
+const F={q:'',band:'',tier:'',stage:'',pri:'',flag:''};let sortK='pri',sortD=-1,page=0;const PS=50;
+const COLS=[['name','Account'],['stage','Stage'],['arr','ARR'],['score','Health'],['delta','30 days'],['tier','Tier'],['pri','Priority'],['rd','Renews'],['flag','Top flag']];
+$('#fstage').innerHTML+=STAGES.map((s,i)=>`<option value="${i}">${s}</option>`).join('');
+$('#fflag').innerHTML+=Object.keys(ACT).map(f=>`<option>${f}</option>`).join('');
+const syncFilters=()=>{$('#fq').value=F.q;$('#fband').value=F.band;$('#ftier').value=F.tier;$('#fstage').value=F.stage;$('#fpri').value=F.pri;$('#fflag').value=F.flag};
+[['fq','q','input'],['fband','band','change'],['ftier','tier','change'],['fstage','stage','change'],['fpri','pri','change'],['fflag','flag','change']].forEach(([id,k,ev])=>$('#'+id).addEventListener(ev,e=>{F[k]=e.target.value;page=0;renderAccounts()}));
+function filtered(){
+  const q=F.q.trim().toLowerCase();
+  return accounts.filter(a=>(!q||(a.name+' '+a.sfId+' '+a.gsid+' '+a.sapNo+' '+a.contact+' '+a.ae).toLowerCase().includes(q))&&(!F.band||a.band.k===F.band)&&(!F.tier||a.tier==F.tier)&&(F.stage===''||a.stage==F.stage)&&(!F.pri||a.P===F.pri)&&(!F.flag||a.flags.some(f=>f.label===F.flag)))
+   .sort((x,y)=>{const g=k=>k==='flag'?(x.flags[0]?.label||'').localeCompare(y.flags[0]?.label||''):k==='name'?x.name.localeCompare(y.name):x[k]-y[k];return g(sortK)*sortD})}
+function renderAccounts(){
+  $('#thead').innerHTML=COLS.map(([k,n])=>`<th aria-sort="${sortK===k?(sortD>0?'ascending':'descending'):'none'}"><button data-k="${k}">${n}${sortK===k?(sortD>0?' ↑':' ↓'):''}</button></th>`).join('');
+  $$('#thead button').forEach(b=>b.onclick=()=>{const k=b.dataset.k;if(sortK===k)sortD=-sortD;else{sortK=k;sortD=['name','stage','rd','score','flag'].includes(k)?1:-1}renderAccounts()});
+  const L=filtered(),pages=Math.max(1,Math.ceil(L.length/PS));page=Math.min(page,pages-1);
+  const arr=L.reduce((t,a)=>t+a.arr,0);
+  $('#acctSub').textContent=`${fmtN(L.length)} of ${fmtN(accounts.length)} accounts, ${money(arr)} ARR in view`;
+  $('#tbody').innerHTML=L.length?L.slice(page*PS,page*PS+PS).map(a=>`<tr data-id="${a.id}" tabindex="0"><td><div class="acct">${esc(a.name)}<small>${esc(a.industry||'')}${a.partial?' · partial data':''}</small></div></td><td>${esc(STAGES[a.stage])}</td><td>${money(a.arr)}</td><td><div class="hb"><b style="color:${a.score<55?BCOL[a.band.k]:'inherit'}">${a.score}</b><span class="bar"><i style="width:${a.score}%;background:${BCOL[a.band.k]}"></i></span></div></td><td class="${a.delta<=-8?'dn':'bl2'}">${a.delta>0?'+'+a.delta:a.delta<0?'−'+(-a.delta):'0'}</td><td><span class="td t${a.tier}"></span>${TIERS[a.tier]}</td><td><span class="pill p${a.P}">${a.P}</span> <span class="bl" style="display:inline">${a.pri}</span></td><td>${a.rd<0?'Lapsed':a.rd<=120?`<span class="${a.score<55?'dn':''}">${a.rd} days</span>`:`<span class="bl2">${a.renewal.toLocaleDateString('en-US',{month:'short',year:'numeric'})}</span>`}</td><td>${a.flags[0]?`<span class="flagc">${esc(a.flags[0].label)}</span>${a.flags.length>1?` <span class="bl" style="display:inline">+${a.flags.length-1}</span>`:''}`:'<span class="bl">None</span>'}</td></tr>`).join(''):`<tr><td colspan="9" class="empty">No accounts match these filters.</td></tr>`;
+  $$('#tbody tr[data-id]').forEach(r=>{r.onclick=()=>openDrawer(r.dataset.id);r.onkeydown=e=>{if(e.key==='Enter')openDrawer(r.dataset.id)}});
+  $('#pinfo').textContent=L.length?`Showing ${page*PS+1} to ${Math.min(L.length,page*PS+PS)} of ${fmtN(L.length)}`:'';
+  $('#pprev').disabled=page===0;$('#pnext').disabled=page>=pages-1}
+$('#pprev').onclick=()=>{page--;renderAccounts()};$('#pnext').onclick=()=>{page++;renderAccounts()};
+$('#bulkPlan').onclick=()=>{const before=plan.length;let n=0;for(const a of filtered().filter(a=>a.P==='P1'&&!inPlan(a.id)).slice(0,40)){schedule(a,planFor(a).filter(s=>s.d<=14));n++}savePlan();const snap=plan.slice(0,before);toast(n?`Added ${n} accounts to the plan`:'All P1 accounts in view are already planned',n?()=>{plan=snap;savePlan();renderAll()}:null);renderAll()};
+
+/* ---------- Drawer ---------- */
+function compact(a){return{name:a.name,stage:STAGES[a.stage],arr:a.arr,health:a.score,band:a.band.n,tier:TIERS[a.tier],priority:a.P,trend30d:a.delta,renewsInDays:a.rd,goLiveTarget:iso(a.goLive),daysBehindPlan:a.behind,
+  salesforce:a.has.sf?{openCases:a.cases,sev1Escalations90d:a.esc,latestNPS:a.nps,championChanged:a.champ,daysSinceContact:a.lastContact}:'not imported',
+  gainsight:a.has.gs?{seats:a.seats,activeUsers30d:a.active,featureAdoptionPct:a.feat,loginTrendPct:a.trend}:'not imported',
+  sap:a.has.sap?{daysPastDue:a.dpd,overdueUSD:a.overdue,creditBlock:a.hold,orderTrendPct:a.orderTrend}:'not imported',
+  ruleFlags:a.flags.map(f=>f.label)}}
+function openDrawer(id){const a=byId.get(id);if(!a)return;openId=id;renderDrawer(a);$('#drawer').hidden=false;$('#scrim').hidden=false;$('#drawer').focus()}
+function closeDrawer(){openId=null;$('#drawer').hidden=true;$('#scrim').hidden=true}
+$('#scrim').onclick=closeDrawer;
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('#modal').hidden)$('#modal').hidden=true;else closeDrawer()}});
+const sevName=s=>['Positive','Low','Medium','High'][s];
+function renderDrawer(a){
+  const u=a.seats?Math.round(a.active/a.seats*100):0,c=aiCache[a.id];
+  const sig=[
+    ['Salesforce',a.has.sf,[['Open cases',a.cases],['Sev 1 escalations, 90 days',a.esc],['Latest NPS',a.nps??'No survey yet'],['Champion',a.champ?`Changed, now ${a.contact}`:a.contact],['Last contact',a.lastContact+' days ago'],['Account executive',a.ae]]],
+    ['Gainsight',a.has.gs,[['Active seats',`${a.active} of ${a.seats} (${u}%)`],['Feature adoption',a.feat+'%'],['Login trend, 30 days',(a.trend>0?'+':'')+a.trend+'%']]],
+    ['SAP',a.has.sap,[['Days past due',a.dpd||'Current'],['Overdue amount',money(a.overdue)],['Credit block',a.hold?'Yes':'No'],['Order value trend',(a.orderTrend>0?'+':'')+a.orderTrend+'% QoQ']]]];
+  const steps=c&&c.plan?c.plan.map(s=>({d:s.day,ch:s.channel,act:s.action,h:s.hours})):planFor(a);
+  $('#drawer').innerHTML=`<div class="dtop"><div><h2>${esc(a.name)}</h2><div class="ids"><span>SF <b>${esc(a.sfId)}</b></span>${a.gsid?`<span>GS <b>${esc(a.gsid.slice(0,12))}…</b></span>`:''}${a.sapNo?`<span>SAP <b>${esc(a.sapNo)}</b></span>`:''}</div></div><button class="x" id="dClose" aria-label="Close">×</button></div>
+  <div class="steps">${STAGES.map((s,i)=>`<i class="${i<a.stage?'on':i===a.stage?'cur':''}" title="${s}"></i>`).join('')}</div>
+  <div class="stepl"><span>${esc(STAGES[a.stage])} · ${PHASE(a.stage)} phase</span><span>${a.stage<=4?'Go-live '+fmtD(a.goLive):'Renews '+fmtD(a.renewal)}</span></div>
+  <div class="big"><div class="n" style="color:${BCOL[a.band.k]}">${a.score}</div><div class="m"><b>${a.band.n}</b>, ${TIERS[a.tier]} tier<br>${a.delta>0?'Up '+a.delta:a.delta<0?'Down '+(-a.delta):'No change'} over 30 days · <span class="pill p${a.P}">${a.P}</span> priority ${a.pri}<br>${money(a.arr)} ARR, ${a.term}-month term, renews in ${a.rd} days${a.partial?'<br>Partial: not every system has reported':''}</div></div>
+  <div class="cmp">${COMPS.map(k=>{const v=a.comp[k.k];return `<div><span><b style="color:var(--ink);font-weight:600">${k.n}</b> · ${k.src} · weight ${W[k.k]}</span><b>${v==null?'n/a':Math.round(v)}</b><span class="bar"><i style="width:${v??0}%;background:${v==null?'transparent':BCOL[bandOf(v).k]}"></i></span></div>`}).join('')}</div>
+  <div class="dsec"><h3>AI read ${engine==='claude'&&SAMPLE?`<button class="btn sm" id="askC">${c?'Ask again':'Ask Claude'}</button>`:''}</h3><div class="ai" id="aibox">${aiBox(a,c)}</div></div>
+  <div class="dsec"><h3>Recommended touches <button class="btn sm pri" id="addPlan">${inPlan(a.id)?'Add again':'Add to plan'}</button></h3><ul class="pl">${steps.map(s=>`<li><span>${s.d===0?'Today':'Day '+s.d}</span><b>${esc(s.ch)}</b><span style="color:var(--ink)">${esc(s.act)}</span></li>`).join('')}</ul>${inPlan(a.id)?`<p class="note">Next scheduled touch: ${esc(fmtD(pdate(nextTouch(a))))}</p>`:''}</div>
+  <div class="dsec"><h3>Signals by source</h3>${sig.map(([n,ok,rows])=>`<p class="note" style="margin:10px 0 6px">${n}${ok?` · updated ${fmtD(a.mod[n==='Salesforce'?'sf':n==='Gainsight'?'gs':'sap'])}`:' · not imported yet'}</p>${ok?`<div class="sig">${rows.map(r=>`<div><span>${esc(r[0])}</span><b>${esc(r[1])}</b></div>`).join('')}</div>`:''}`).join('')}</div>
+  <div class="dsec"><h3>Notes</h3><textarea class="notes" id="noteBox" placeholder="Call notes, context from the handoff, anything the next person should know">${esc(notes[a.sfId]||'')}</textarea></div>`;
+  $('#dClose').onclick=closeDrawer;
+  $('#noteBox').oninput=e=>{notes[a.sfId]=e.target.value;store.set('notes',notes)};
+  $('#addPlan').onclick=()=>{const before=plan.slice();schedule(a,steps.filter(s=>s.d<=21));savePlan();renderAll();renderDrawer(a);toast(`${a.name} added to the plan`,()=>{plan=before;savePlan();renderAll();if(openId===a.id)renderDrawer(a)})};
+  const ask=$('#askC');if(ask)ask.onclick=()=>askClaude(a);
+}
+function aiBox(a,c){
+  if(c&&c.loading)return '<p><span class="spin"></span>Claude is reviewing this account</p>';
+  if(c&&c.err)return `<p>${esc(c.err)}</p>`+ruleBox(a);
+  if(c)return `<div class="who"><span>Claude review</span><span class="pill p${esc(c.priority)}">${esc(c.priority)}</span></div><p><b>${esc(c.headline)}</b></p><p>${esc(c.read)}</p><div class="fl">${(c.flags||[]).map(f=>`<div><span class="sev s${{high:3,medium:2,low:1,positive:0}[f.severity]??1}">${esc(f.severity)}</span><span><b>${esc(f.label)}</b>. ${esc(f.why)}</span></div>`).join('')}</div><p class="note">Rules engine said ${a.P} with ${a.flags.length} flag${a.flags.length===1?'':'s'}.</p>`;
+  return ruleBox(a)}
+function ruleBox(a){return `<div class="who"><span>Rules engine</span><span>${engine==='claude'&&SAMPLE?'Ask Claude for a written review':''}</span></div><p>${esc(a.summary)}</p>${a.flags.length?`<div class="fl">${a.flags.map(f=>`<div><span class="sev s${f.sev}">${sevName(f.sev)}</span><span><b>${esc(f.label)}</b>. ${esc(f.why)}</span></div>`).join('')}</div>`:''}<p class="note" style="margin-top:12px">Lead with: ${esc(a.lead)}</p>`}
+async function askClaude(a){
+  aiCache[a.id]={loading:true};if(openId===a.id)renderDrawer(a);
+  const prompt=`You are reviewing one B2B customer account for an onboarding specialist who manages about 1,500 accounts across handoff, onboarding, go-live, adoption and renewal. Use only the data below. Write like an experienced CSM writing notes for themselves: short, specific, plain sentences, no hype, no em dashes.
+Return JSON only, with this shape:
+{"priority":"P1" or "P2" or "P3","headline":"under 14 words","read":"2 or 3 sentences on what is going on and the churn risk","flags":[{"label":"2 or 3 words","severity":"high" or "medium" or "low" or "positive","why":"one sentence citing the data"}],"plan":[{"day":0,"channel":"Call" or "Email" or "Exec" or "Session" or "Internal" or "Review" or "Renewal" or "Webinar","action":"one sentence","hours":0.5}]}
+The plan has 3 to 5 touches over the next 21 days, matched to the touch tier.
+Account data:
+${JSON.stringify(compact(a))}`;
+  try{const v=await SAMPLE.json(prompt,{modelTier:'default'});
+    if(!v||!/^P[123]$/.test(v.priority)||!Array.isArray(v.plan))throw new Error('shape');
+    v.plan=v.plan.filter(s=>Number.isFinite(+s.day)&&s.action).map(s=>({day:Math.max(0,Math.min(30,Math.round(+s.day))),channel:String(s.channel||'Call'),action:String(s.action),hours:Math.max(.05,Math.min(2,+s.hours||.5))}));
+    aiCache[a.id]=v}
+  catch(e){aiCache[a.id]={err:e&&e.code==='rate_limited'?'Claude is busy right now. Showing the rules read; try again in a minute.':e&&e.code==='not_granted'?'Live Claude was not allowed for this page. Showing the rules read.':'Claude did not return a usable review. Showing the rules read.'}}
+  if(openId===a.id)renderDrawer(a)}
+
+/* ---------- Plan ---------- */
+function renderPlan(){
+  $('#cap').value=cap;
+  const open=plan.filter(p=>!p.done),hrs=open.reduce((t,p)=>t+p.h,0),accs=new Set(open.map(p=>p.a)).size;
+  $('#planSub').textContent=`${open.length} touches, ${accs} accounts, about ${Math.round(hrs)} hours`;
+  const item=(p,dt)=>{const a=byId.get(p.a);if(!a)return '';return `<div class="it${p.done?' done':''}" data-k="${p.k}"><input type="checkbox" ${p.done?'checked':''} aria-label="Done"><span><span class="in" data-id="${a.id}"><span class="td t${a.tier}"></span>${esc(a.name)}</span><span class="ich">${dt?esc(fmtD(pdate(p.date)))+' · ':''}${esc(p.ch)} · ${p.h<.25?'auto':Math.round(p.h*60)+' min'}</span><span class="ia" title="${esc(p.act)}">${esc(p.act)}</span></span><button class="x" aria-label="Remove">×</button></div>`};
+  const wk=[days.slice(0,5),days.slice(5,10)];
+  $('#weeks').innerHTML=wk.map((W5,wi)=>`<div class="wk"><h2>${wi?'Next week':'This week'} <span class="bl" style="display:inline;font:14px Inter,sans-serif">${fmtD(W5[0])} to ${fmtD(W5[4])}</span></h2><div class="week">${W5.map(d=>{const k=iso(d),L=plan.filter(p=>p.date===k),h=L.filter(p=>!p.done).reduce((t,p)=>t+p.h,0),past=d<TODAY;return `<div class="day${k===iso(TODAY)?' today':''}"><div class="dh"><span><span class="dw">${k===iso(TODAY)?'Today':d.toLocaleDateString('en-US',{weekday:'long'})}</span><span class="dn2">${d.getDate()}</span></span><span class="hrs">${h?h.toFixed(1)+' of '+cap+' h':''}</span></div><div class="load${h>cap?' over':''}"><i style="width:${Math.min(100,h/cap*100)}%"></i></div>${L.map(p=>item(p)).join('')||`<span class="free">${past?'':'Open'}</span>`}</div>`}).join('')}</div></div>`).join('');
+  const lastK=iso(days[9]),firstK=iso(days[0]),later=plan.filter(p=>p.date>lastK),past=plan.filter(p=>p.date<firstK&&!p.done);
+  $('#later').innerHTML=(past.length?`<h2>Overdue</h2><div class="lgrid">${past.map(p=>item(p,1)).join('')}</div>`:'')+(later.length?`<h2>Later</h2><div class="lgrid">${later.map(p=>item(p,1)).join('')}</div>`:'');
+  $$('#v-plan .it').forEach(el=>{const p=plan.find(x=>x.k===el.dataset.k);
+    el.querySelector('input').onchange=e=>{p.done=e.target.checked;savePlan();renderPlan()};
+    el.querySelector('.x').onclick=()=>{const before=plan.slice();plan=plan.filter(x=>x!==p);savePlan();renderAll();toast('Touch removed',()=>{plan=before;savePlan();renderAll()})};
+    el.querySelector('.in').onclick=()=>openDrawer(p.a)})}
+$('#cap').onchange=e=>{cap=clamp(+e.target.value||6,1,10);store.set('cap',cap);renderPlan()};
+$('#autoBuild').onclick=()=>{const before=plan.slice(),n=autoBuild(60);renderAll();toast(n?`Scheduled ${n} P1 accounts`:'No open capacity or no unplanned P1 accounts',n?()=>{plan=before;savePlan();renderAll()}:null)};
+$('#clearDone').onclick=()=>{const before=plan.slice();plan=plan.filter(p=>!p.done);savePlan();renderAll();toast(`Cleared ${before.length-plan.length} done touches`,()=>{plan=before;savePlan();renderAll()})};
+$('#exportPlan').onclick=()=>{const rows=[['Date','Account','Salesforce Account ID','Tier','Priority','Health','Channel','Action','Minutes','Done']].concat(plan.slice().sort((x,y)=>x.date<y.date?-1:1).map(p=>{const a=byId.get(p.a);return a?[p.date,a.name,a.sfId,TIERS[a.tier],a.P,a.score,p.ch,p.act,Math.round(p.h*60),p.done?'Yes':'No']:null}).filter(Boolean));saveFile(`outreach_plan_${iso(TODAY)}.csv`,toCSV(rows))};
+
+/* ---------- CSV ---------- */
+function parseCSV(t){t=t.replace(/^﻿/,'');const rows=[];let row=[],f='',q=false;for(let i=0;i<t.length;i++){const c=t[i];if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=c}else if(c==='"')q=true;else if(c===','){row.push(f);f=''}else if(c==='\n'||c==='\r'){if(c==='\r'&&t[i+1]==='\n')i++;row.push(f);rows.push(row);row=[];f=''}else f+=c}if(f!==''||row.length){row.push(f);rows.push(row)}return rows.filter(r=>r.some(x=>x.trim()!==''))}
+const toCSV=rows=>rows.map(r=>r.map(v=>{v=v==null?'':String(v);return /[",\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}).join(',')).join('\r\n');
+const norm=s=>String(s).toLowerCase().replace(/[^a-z0-9]/g,'');
+const num=v=>{const s=String(v??'').replace(/[$,%\s]/g,'');if(s==='')return undefined;const n=parseFloat(s);return isFinite(n)?n:NaN};
+const bool=v=>/^(true|yes|y|1|x)$/i.test(String(v).trim());
+
+const REPORTS={
+  sf:{n:'Salesforce',color:'#5aa9e6',report:'Onboarding accounts report',key:'Account ID',file:'salesforce_onboarding_accounts.csv',cols:[['Account ID',a=>a.sfId],['Account Name',a=>a.name],['Onboarding Stage',a=>STAGES[a.stage]],['ARR',a=>a.arr],['Contract Term Months',a=>a.term],['Contract Start',a=>iso(a.handoff)],['Renewal Date',a=>iso(a.renewal)],['Go-Live Target',a=>iso(a.goLive)],['Days Behind Plan',a=>a.behind],['Open Cases',a=>a.cases],['Sev1 Escalations 90d',a=>a.esc],['Latest NPS',a=>a.nps??''],['Champion Changed',a=>a.champ?'TRUE':'FALSE'],['Primary Contact',a=>a.contact],['Previous Champion',a=>a.champOld],['Days Since Last Activity',a=>a.lastContact],['SAP Customer Number',a=>a.sapNo],['Account Executive',a=>a.ae],['Region',a=>a.region],['Industry',a=>a.industry],['Last Modified Date',a=>iso(a.mod.sf)]]},
+  gs:{n:'Gainsight',color:'#ff8fa3',report:'Company adoption report',key:'GSID',file:'gainsight_company_adoption.csv',cols:[['GSID',a=>a.gsid],['SFDC Account ID',a=>a.sfId],['Company Name',a=>a.name],['Licensed Seats',a=>a.seats],['Active Users 30d',a=>a.active],['Feature Adoption %',a=>a.feat],['Login Trend % 30d',a=>a.trend],['Modified Date',a=>iso(a.mod.gs)]]},
+  sap:{n:'SAP',color:'#e0b84f',report:'Customer aging and order trend',key:'Customer',file:'sap_customer_aging.csv',cols:[['Customer',a=>a.sapNo],['Name 1',a=>a.name],['Days Past Due',a=>a.dpd],['Overdue Amount USD',a=>a.overdue],['Order Value Trend % QoQ',a=>a.orderTrend],['Credit Block',a=>a.hold?'X':''],['Changed On',a=>iso(a.mod.sap).replace(/-/g,'')]]}};
+const reportCSV=sys=>{const R=REPORTS[sys];return toCSV([R.cols.map(c=>c[0])].concat(accounts.filter(a=>a.has[sys]).map(a=>R.cols.map(c=>c[1](a)))))};
+
+function blank(id,name){return{id,name,industry:'',region:'',ae:'',contact:'',champOld:'',sfId:'',gsid:'',sapNo:'',stage:0,arr:0,seats:0,active:0,term:12,handoff:new Date(TODAY),goLive:addDays(TODAY,90),renewal:addDays(TODAY,365),behind:0,feat:0,trend:0,cases:0,esc:0,nps:null,champ:false,lastContact:0,dpd:0,overdue:0,hold:false,orderTrend:0,delta:0,has:{sf:false,gs:false,sap:false},mod:{sf:new Date(TODAY),gs:new Date(TODAY),sap:new Date(TODAY)}}}
+function importCSV(sys,text,file){
+  const rows=parseCSV(text);if(rows.length<2)return logIt(sys,file,{err:'The file has no data rows.'});
+  const H=rows[0].map(norm),col=n=>H.indexOf(norm(n)),R=REPORTS[sys];
+  const keyCol=sys==='gs'?(col('SFDC Account ID')>=0?col('SFDC Account ID'):col('GSID')):col(R.key);
+  if(keyCol<0)return logIt(sys,file,{err:`Could not find the "${sys==='gs'?'SFDC Account ID or GSID':R.key}" column. Check that this is the ${R.n} ${R.report.toLowerCase()}.`});
+  let matched=0,created=0,unmatched=0,bad=0,known=0;
+  const get=(r,n)=>{const i=col(n);return i>=0?r[i]:undefined};
+  const setN=(a,f,v,int=true)=>{if(v===undefined)return;const n=num(v);if(n===undefined)return;if(isNaN(n)){bad++;return}a[f]=int?Math.round(n):n};
+  const setD=(a,f,v)=>{if(v===undefined||String(v).trim()==='')return;const d=pdate(v);if(d)a[f]=d;else bad++};
+  for(const r of rows.slice(1)){
+    let a;
+    if(sys==='sf'){const id=String(r[keyCol]||'').trim();if(!id){unmatched++;continue}a=bySf.get(id)||bySf.get(id.slice(0,15));
+      if(!a){const nm=get(r,'Account Name');if(!nm){unmatched++;continue}a=blank('n'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),String(nm).trim());a.sfId=id;accounts.push(a);created++}else matched++;
+      const nm=get(r,'Account Name');if(nm)a.name=String(nm).trim();
+      const stg=get(r,'Onboarding Stage');if(stg!==undefined&&stg!==''){const i=STAGES.findIndex(s=>norm(s)===norm(stg));if(i>=0)a.stage=i;else bad++}
+      setN(a,'arr',get(r,'ARR'));setN(a,'term',get(r,'Contract Term Months'));setD(a,'handoff',get(r,'Contract Start'));setD(a,'renewal',get(r,'Renewal Date'));setD(a,'goLive',get(r,'Go-Live Target'));
+      setN(a,'behind',get(r,'Days Behind Plan'));setN(a,'cases',get(r,'Open Cases'));setN(a,'esc',get(r,'Sev1 Escalations 90d'));
+      const np=get(r,'Latest NPS');if(np!==undefined){const n=num(np);if(n===undefined)a.nps=null;else if(isNaN(n)||n<0||n>10)bad++;else a.nps=Math.round(n)}
+      const ch=get(r,'Champion Changed');if(ch!==undefined)a.champ=bool(ch);
+      ['Primary Contact:contact','Previous Champion:champOld','Account Executive:ae','Region:region','Industry:industry'].forEach(s=>{const[h,f]=s.split(':'),v=get(r,h);if(v!==undefined)a[f]=String(v).trim()});
+      setN(a,'lastContact',get(r,'Days Since Last Activity'));
+      const sn=get(r,'SAP Customer Number');if(sn)a.sapNo=String(sn).trim().padStart(10,'0');
+      setD(a.mod,'sf',get(r,'Last Modified Date'));a.has.sf=true}
+    else if(sys==='gs'){const sid=String(get(r,'SFDC Account ID')||'').trim(),g=String(get(r,'GSID')||'').trim();a=(sid&&(bySf.get(sid)||bySf.get(sid.slice(0,15))))||(g&&byGs.get(g));if(!a){unmatched++;continue}matched++;
+      if(g)a.gsid=g;setN(a,'seats',get(r,'Licensed Seats'));setN(a,'active',get(r,'Active Users 30d'));setN(a,'feat',get(r,'Feature Adoption %'));setN(a,'trend',get(r,'Login Trend % 30d'));setD(a.mod,'gs',get(r,'Modified Date'));
+      if(a.active>a.seats&&a.seats>0){bad++;a.active=a.seats}a.has.gs=true}
+    else{const k=String(r[keyCol]||'').trim().padStart(10,'0');a=bySap.get(k);if(!a){unmatched++;continue}matched++;
+      setN(a,'dpd',get(r,'Days Past Due'));setN(a,'overdue',get(r,'Overdue Amount USD'));setN(a,'orderTrend',get(r,'Order Value Trend % QoQ'));const cb=get(r,'Credit Block');if(cb!==undefined)a.hold=bool(cb);setD(a.mod,'sap',get(r,'Changed On'));a.has.sap=true}
+    known++}
+  index();recompute();renderAll();
+  logIt(sys,file,{rows:rows.length-1,matched,created,unmatched,bad})}
+function logIt(sys,file,o){importLog.unshift({sys,file,t:new Date(),...o});renderSources();toast(o.err?`${REPORTS[sys].n} import stopped: see the log`:`${REPORTS[sys].n}: ${o.matched} matched${o.created?`, ${o.created} new`:''}${o.unmatched?`, ${o.unmatched} unmatched`:''}`)}
+
+/* ---------- Export ---------- */
+const flagStr=a=>a.flags.filter(f=>f.sev>0).map(f=>f.label).join(';');
+const EXPS={
+  sf:{obj:'Account, upsert on Id',cols:[['Id',a=>a.sfId],['Health_Score__c',a=>a.score],['Health_Band__c',a=>a.band.n],['Touch_Tier__c',a=>TIERS[a.tier]],['Churn_Priority__c',a=>a.P],['Risk_Flags__c',flagStr],['Next_Touch_Date__c',nextTouch],['Next_Step__c',a=>a.lead],['Source_LastModifiedDate',a=>iso(a.mod.sf)]],keep:'Account Name, Stage, ARR, Renewal Date, Owner and every other Salesforce field'},
+  gs:{obj:'Company, update on GSID',cols:[['GSID',a=>a.gsid],['Scorecard_Overall',a=>a.score],['Health_Band',a=>a.band.n],['Touch_Tier',a=>TIERS[a.tier]],['Risk_Flags',flagStr],['CTA_Reason',a=>(a.flags.find(f=>f.sev>=2)||{}).label||''],['CTA_Priority',a=>a.P==='P1'?'High':a.P==='P2'?'Medium':'Low'],['Source_ModifiedDate',a=>iso(a.mod.gs)]],keep:'Seats, usage metrics, measure history and existing CTAs'},
+  sap:{obj:'Customer master Z fields, key KUNNR',cols:[['KUNNR',a=>a.sapNo],['ZZ_HEALTH_SCORE',a=>a.score],['ZZ_RISK_CLASS',a=>a.band.k.toUpperCase()],['ZZ_TOUCH_TIER',a=>'T'+a.tier],['Source_AEDAT',a=>iso(a.mod.sap).replace(/-/g,'')]],keep:'Credit limits, payment terms, open items and all standard master data'}};
+let expSys='sf';
+const sigOf=(sys,a)=>EXPS[sys].cols.slice(1,-1).map(c=>c[1](a)).join('|');
+function expRows(sys){const E=EXPS[sys],only=$('#onlyChanged').checked,key=E.cols[0][1];return accounts.filter(a=>a.has[sys]&&key(a)&&(!only||exported[sys][key(a)]!==sigOf(sys,a)))}
+function renderExport(){
+  $$('[data-sys]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.sys===expSys));
+  const E=EXPS[expSys],L=expRows(expSys),R=REPORTS[expSys];
+  $('#expInfo').innerHTML=`<span style="font:400 30px/1 var(--serif)">${fmtN(L.length)}</span> <span class="bl" style="display:inline;font-size:15px">${R.n} records ready · ${esc(E.obj)}${!Object.keys(exported[expSys]).length?' · first export includes everything':''}</span>`;
+  $('#expPrev').innerHTML=`<thead><tr>${E.cols.map(c=>`<th>${c[0]}</th>`).join('')}</tr></thead><tbody>${L.slice(0,6).map(a=>`<tr>${E.cols.map(c=>`<td>${esc(c[1](a))}</td>`).join('')}</tr>`).join('')||`<tr><td colspan="${E.cols.length}" class="empty">No changes since the last export.</td></tr>`}</tbody>`;
+  $('#owned').innerHTML=`<div><b>Writes</b><span>${E.cols.slice(1,-1).map(c=>c[0]).join(', ')}</span></div><div><b>Overwrite guard</b><span>Matches on ${E.cols[0][0]}. Skip any row whose record changed after ${E.cols[E.cols.length-1][0]}.</span></div><div><b>Never touches</b><span>${esc(E.keep)}</span></div>`;
+  $('#expDl').disabled=$('#expCopy').disabled=$('#expMark').disabled=!L.length}
+const expCSV=()=>{const E=EXPS[expSys];return toCSV([E.cols.map(c=>c[0])].concat(expRows(expSys).map(a=>E.cols.map(c=>c[1](a)))))};
+const markExp=()=>{const E=EXPS[expSys],key=E.cols[0][1],L=expRows(expSys);L.forEach(a=>exported[expSys][key(a)]=sigOf(expSys,a));store.set('exported',exported);renderExport();return L.length};
+$$('[data-sys]').forEach(b=>b.onclick=()=>{expSys=b.dataset.sys;renderExport()});
+$('#onlyChanged').onchange=renderExport;
+$('#expDl').onclick=async()=>{const ok=await saveFile(`${expSys==='sf'?'salesforce_account_upsert':expSys==='gs'?'gainsight_company_update':'sap_customer_zfields'}_${iso(TODAY)}.csv`,expCSV());if(ok&&DL){const n=markExp();toast(`${n} records marked as exported`)}};
+$('#expCopy').onclick=async()=>{try{await navigator.clipboard.writeText(expCSV());toast('CSV copied. Mark as exported once it is loaded.')}catch(e){saveFile('export.csv',expCSV())}};
+$('#expMark').onclick=()=>{const before=JSON.parse(JSON.stringify(exported[expSys])),n=markExp();toast(`${n} records marked as exported`,()=>{exported[expSys]=before;store.set('exported',exported);renderExport()})};
+
+/* ---------- Sources ---------- */
+function renderSources(){
+  $('#srcs').innerHTML=Object.entries(REPORTS).map(([k,R])=>{const n=accounts.filter(a=>a.has[k]).length,last=importLog.find(l=>l.sys===k&&!l.err);
+    return `<div class="src"><h2>${R.n}</h2><dl class="kv"><dt>Report</dt><dd>${R.report}</dd><dt>Match key</dt><dd>${k==='gs'?'SFDC Account ID, then GSID':R.key}</dd><dt>Records loaded</dt><dd>${fmtN(n)}</dd><dt>Last import</dt><dd>${last?esc(last.file)+', '+last.t.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}):'Sample data'}</dd></dl>
+    <label class="drop" data-sys="${k}" tabindex="0"><b>Import CSV</b>Drop a file or choose one<input type="file" accept=".csv,text/csv" data-sys="${k}"></label>
+    <button class="linkb" data-sample="${k}">Sample report</button></div>`}).join('');
+  $$('.drop').forEach(d=>{const sys=d.dataset.sys,inp=d.querySelector('input');
+    const read=f=>{if(!f)return;if(!/\.csv$/i.test(f.name)&&f.type!=='text/csv'){logIt(sys,f.name,{err:'Save the report as CSV first.'});return}const fr=new FileReader();fr.onload=()=>importCSV(sys,String(fr.result),f.name);fr.readAsText(f)};
+    inp.onchange=()=>{read(inp.files[0]);inp.value=''};
+    d.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();inp.click()}};
+    d.ondragover=e=>{e.preventDefault();d.classList.add('on')};d.ondragleave=()=>d.classList.remove('on');
+    d.ondrop=e=>{e.preventDefault();d.classList.remove('on');read(e.dataTransfer.files[0])}});
+  $$('[data-sample]').forEach(b=>b.onclick=()=>saveFile(REPORTS[b.dataset.sample].file,reportCSV(b.dataset.sample)));
+  $('#log').innerHTML=importLog.length?importLog.map(l=>`<div><b style="font-weight:500">${REPORTS[l.sys].n}: ${esc(l.file)}</b><span>${l.err?esc(l.err):`${l.rows} rows · ${l.matched} matched · ${l.created||0} new · ${l.unmatched} unmatched · ${l.bad} cells skipped as invalid`} · ${l.t.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})}</span></div>`).join(''):'<div><span>No imports yet. Running on sample data.</span></div>';
+  renderExport()}
+$('#resetDemo').onclick=()=>{accounts=sample();index();recompute();importLog=[];renderAll();toast('Sample data reloaded')};
+$('#clearAll').onclick=()=>{const prev=accounts;accounts=[];index();renderAll();toast('Cleared. Import a Salesforce report first.',()=>{accounts=prev;index();renderAll()})};
+
+/* ---------- Model ---------- */
+function renderModel(){
+  $('#weights').innerHTML=COMPS.map(c=>`<div class="wt"><label for="w-${c.k}">${c.n}</label><output id="o-${c.k}">${W[c.k]}</output><small>${c.src}: ${c.d}</small><input type="range" id="w-${c.k}" min="0" max="60" step="5" value="${W[c.k]}"></div>`).join('');
+  COMPS.forEach(c=>{const el=$('#w-'+c.k);el.oninput=()=>{$('#o-'+c.k).textContent=el.value};el.onchange=()=>{W[c.k]=+el.value;store.set('weights',W);recompute();renderAll()}});
+  const bins=Array(10).fill(0);accounts.forEach(a=>bins[Math.min(9,Math.floor(a.score/10))]++);const mx=Math.max(1,...bins);
+  $('#dist').innerHTML=bins.map((b,i)=>`<div class="c-${bandOf(i*10+5).k}" style="height:${b/mx*100}%" data-t="Score ${i*10} to ${i*10+9}: ${b} accounts"><span>${b}</span></div>`).join('');
+  $$('#dist div').forEach(d=>{d.onmousemove=e=>showTip(e,esc(d.dataset.t));d.onmouseleave=()=>tip.hidden=true});
+  $('#dax').innerHTML=bins.map((_,i)=>`<span>${i*10}</span>`).join('');
+  const tot=Object.values(W).reduce((t,v)=>t+v,0);$('#distNote').textContent=tot?`Weights normalize to ${tot} points`:'All weights are zero';
+  const PB={1:['Weekly call with the champion. Exec sponsor every two weeks. Working sessions on each milestone. Same-day follow-up on slips.','Weekly check-in for the first 30 days after go-live, then every two weeks. Admin working sessions on adoption gaps.','Monthly call plus a quarterly business review with the sponsor. Escalate any new flag within 48 hours.','Renewal plan opens at 120 days: value recap, exec alignment call, AE joins from 90 days.'],2:['Call every two weeks with email updates in between. Milestone reviews at kickoff, configuration and training sign-off.','Call every two weeks for 60 days, then monthly. Targeted training for low-use roles.','Monthly email check-in, success review each quarter.','Value recap email at 120 days, call at 90 days, AE handles commercial terms.'],3:['Automated stage emails, onboarding webinar series, office hours. Human touch only when a flag fires.','Usage digests, feature tips, group training invitations.','Monthly digest and community invites. Annual check-in call.','Automated renewal notice at 90 days with a self-serve recap. Moves to Guided if the score drops under 75.']};
+  $('#matrix').innerHTML=`<thead><tr><th>Tier</th><th>Onboarding: handoff to go-live</th><th>Adoption: first 90 days</th><th>Steady state</th><th>Renewal window</th></tr></thead><tbody>${[1,2,3].map(t=>`<tr><td><span class="td t${t}"></span>${TIERS[t]}<br><span class="bl">${fmtN(accounts.filter(a=>a.tier===t).length)} accounts</span></td>${PB[t].map(x=>`<td>${x}</td>`).join('')}</tr>`).join('')}</tbody>`;
+  const RU=[['Champion change','Salesforce shows the primary contact changed.'],['Go-live slipping','14 or more days behind the go-live target before go-live; high at 30.'],['Usage drop','Logins down 25% or more month over month after go-live.'],['Low seat use','Under 35% of licensed seats active after go-live.'],['Billing friction','Over 30 days past due, or a credit block in SAP.'],['Open escalation','Any Sev 1 escalation in the last 90 days.'],['Detractor','Latest NPS response of 6 or lower.'],['Gone quiet','No logged activity in 45 days.'],['Renewal exposed','Renews inside 120 days with a score under 60.'],['Expansion signal','Score 78 or higher with 85% of seats in use.'],['Priority','Blends score gap, ARR size, renewal proximity, 30-day decline and flag severity into 0 to 100. P1 at 62 and up, P2 at 42.']];
+  $('#rules').innerHTML=RU.map(r=>{const c=accounts.filter(a=>a.flags.some(f=>f.label===r[0])).length;return `<li><b>${r[0]}${r[0]==='Priority'?'':` <span class="bl" style="display:inline;font-size:13px">${fmtN(c)} accounts</span>`}</b><span>${r[1]}</span></li>`}).join('')}
+$('#resetW').onclick=()=>{const before={...W};W={...DEFW};store.set('weights',W);recompute();renderAll();toast('Weights reset',()=>{W=before;store.set('weights',W);recompute();renderAll()})};
+
+/* ---------- engine toggle & routing ---------- */
+const setEngine=e=>{engine=e;$('#engRules').setAttribute('aria-pressed',e==='rules');$('#engClaude').setAttribute('aria-pressed',e==='claude');renderBriefBtn();if(openId)renderDrawer(byId.get(openId));if(e==='claude')toast('Claude mode: open any account and choose Ask Claude')};
+$('#engRules').onclick=()=>setEngine('rules');$('#engClaude').onclick=()=>{if(SAMPLE)setEngine('claude')};
+const VIEWS=['today','accounts','plan','sources','model'];
+function route(){const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'today';VIEWS.forEach(x=>$('#v-'+x).hidden=x!==v);$$('#nav a').forEach(a=>a.toggleAttribute('aria-current',a.getAttribute('href')==='#'+v));$$('#nav a').forEach(a=>{if(a.hasAttribute('aria-current'))a.setAttribute('aria-current','page')});renderView(v);scrollTo(0,0)}
+function renderView(v){({today:renderToday,accounts:renderAccounts,plan:renderPlan,sources:renderSources,model:renderModel})[v]()}
+function renderAll(){const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'today';renderView(v);if(openId&&byId.get(openId))renderDrawer(byId.get(openId))}
+addEventListener('hashchange',route);
+
+/* ---------- boot ---------- */
+accounts=sample();index();recompute();
+if(!Array.isArray(plan)){plan=[];autoBuild(14)}
+plan=plan.filter(p=>byId.has(p.a));
+route();
+}
+</script>
+</body>
+</html>
