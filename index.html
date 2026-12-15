@@ -1,0 +1,465 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Customer Onboarding at Scale</title>
+<meta name="description" content="Customer Onboarding at Scale: an interactive onboarding framework for a 1,500-account book. A framework by Thaddeus Price.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%278%27 fill=%27%231F5BFF%27/%3E%3C/svg%3E">
+<style>
+:root{color-scheme:light dark;--blue:#1F5BFF;--bgimg:linear-gradient(180deg,#F2E9DF 0%,#F8F3ED 420px,#FFFFFF 1000px);--bgc:#fff;--card:#fff;--tile:#F5F6F9;--track:#EBEDF2;
+--sh:0 1px 2px rgba(31,38,64,.04),0 12px 32px rgba(31,38,64,.07);--shl:0 2px 4px rgba(31,38,64,.06),0 22px 50px rgba(31,38,64,.14);
+--t1:#14181F;--t2:#5B6270;--t3:#8A909C;--bd:rgba(31,38,64,.11);--bds:rgba(31,38,64,.07);--bdx:rgba(31,38,64,.28);
+--bsoft:#E7EDFF;--bink:#1B4BD0;--gbg:#E3F5E9;--gfg:#1E7B3F;--wbg:#FFF1D6;--wfg:#9A6200;--dbg:#FDE6E6;--dfg:#C0302B;--nbg:#EEF0F4;}
+@media (prefers-color-scheme:dark){:root{--bgimg:linear-gradient(180deg,#1c1a17 0%,#141311 560px);--bgc:#141311;--card:#1F1E1C;--tile:rgba(255,255,255,.06);--track:rgba(255,255,255,.1);
+--sh:0 10px 30px rgba(0,0,0,.35);--shl:0 18px 44px rgba(0,0,0,.5);--t1:#F3F1EE;--t2:#B3AEA7;--t3:#85807A;--bd:rgba(255,255,255,.12);--bds:rgba(255,255,255,.07);--bdx:rgba(255,255,255,.3);
+--bsoft:rgba(76,125,255,.22);--bink:#A9C0FF;--gbg:rgba(52,199,89,.16);--gfg:#6EDC8C;--wbg:rgba(255,176,32,.16);--wfg:#FFC857;--dbg:rgba(255,69,58,.16);--dfg:#FF8A80;--nbg:rgba(255,255,255,.08);}}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;min-height:100vh;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:var(--t1);background-color:var(--bgc);background-image:var(--bgimg);background-repeat:no-repeat;line-height:1.4}
+button,select,input{font-family:inherit}
+.wrap{max-width:1180px;margin:0 auto;padding:40px 36px 72px;display:flex;flex-direction:column;gap:36px}
+.sec{display:flex;flex-direction:column;gap:16px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:22px;box-shadow:var(--sh);padding:32px}
+.card.lift{box-shadow:var(--shl)}
+.eyebrow{font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:var(--t3);font-weight:600}
+.eyebrow.blue{color:var(--bink)}
+.shead{padding:0 4px}
+.shead h2{font-size:26px;font-weight:700;letter-spacing:-.02em;margin:4px 0 0}
+.shead p{font-size:14.5px;color:var(--t2);margin:6px 0 0;max-width:760px;line-height:1.5}
+.tile{background:var(--tile);border-radius:16px;padding:18px}
+.muted{color:var(--t2)}.faint{color:var(--t3)}
+.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(var(--min,220px),100%),1fr))}
+.row{display:flex;flex-wrap:wrap}
+.kpi{min-width:0}.kpi .l{margin-bottom:8px}.kpi .v{font-weight:700;letter-spacing:-.03em;line-height:1.05}.kpi .d{font-size:12.5px;color:var(--t2);margin-top:6px}
+.pills{display:inline-flex;flex-wrap:wrap;gap:4px;padding:4px;border-radius:999px;background:var(--track);border:1px solid var(--bds)}
+.pills button{border:none;cursor:pointer;border-radius:999px;padding:8px 18px;font-size:13.5px;font-weight:600;background:transparent;color:var(--t2)}
+.pills button[aria-pressed=true]{background:var(--blue);color:#fff;box-shadow:0 4px 12px rgba(31,91,255,.35)}
+.pills button:focus-visible,.btn:focus-visible,.link:focus-visible,select:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
+.chip:before{content:"";width:6px;height:6px;border-radius:3px;background:currentColor}
+.chip.good{background:var(--gbg);color:var(--gfg)}.chip.warn{background:var(--wbg);color:var(--wfg)}.chip.bad{background:var(--dbg);color:var(--dfg)}.chip.blue{background:var(--bsoft);color:var(--bink)}.chip.neutral{background:var(--nbg);color:var(--t2)}
+.btn{cursor:pointer;border-radius:999px;padding:8px 16px;border:1px solid var(--bd);background:transparent;color:var(--t1);font-size:13px;font-weight:600}
+.btn.primary{background:var(--blue);color:#fff;border:none;font-weight:700;box-shadow:0 6px 16px rgba(31,91,255,.35)}
+.btn[disabled]{cursor:not-allowed;color:var(--t3);box-shadow:none}
+.btn.primary[disabled]{background:var(--track)}
+.tablewrap{width:100%;overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th{text-align:left;padding:8px 12px;border-bottom:1px solid var(--bd);white-space:nowrap}
+td{padding:11px 12px;border-bottom:1px solid var(--bds);color:var(--t2);vertical-align:top}
+td:first-child{color:var(--t1)}
+tr.sel td{background:var(--bsoft)}
+.link{background:none;border:none;padding:0;cursor:pointer;color:var(--t1);font-weight:700;font-size:13.5px;text-align:left}
+.link.on{color:var(--bink)}
+/* hero */
+.hero{position:relative;padding-top:14px}
+.hero-text{padding-right:320px}
+.hero h1{font-size:46px;font-weight:700;letter-spacing:-.035em;line-height:1.05;margin:10px 0 0}
+.hero .lede{font-size:16px;color:var(--t2);margin:12px 0 0;max-width:620px;line-height:1.55}
+.live-float{position:absolute;top:-4px;right:26px;width:290px;padding:26px}
+.live-inline{display:none;margin-top:22px;padding:20px}
+.live .t{font-size:15px;font-weight:700;color:var(--bink)}
+.live .n{font-size:64px;font-weight:700;letter-spacing:-.04em;line-height:1.02;margin-top:8px}
+.live .m{display:flex;align-items:center;gap:10px;margin-top:10px;flex-wrap:wrap;font-size:13px;color:var(--t2)}
+.kstrip{display:grid;grid-template-columns:repeat(5,1fr);gap:1px;background:var(--bd);border:1px solid var(--bd);border-radius:18px;overflow:hidden;margin-top:28px}
+.kstrip>div{background:var(--card);padding:20px 22px}
+.facts{margin-top:26px;gap:22px}
+.facts .v{font-size:13.5px;color:var(--t2);margin-top:6px;line-height:1.5}
+/* health */
+.hcols{display:flex;flex-wrap:wrap;gap:32px}.hcols>div{flex:1 1 340px;min-width:0}
+.sl{padding:10px 0}.sl .top{display:flex;justify-content:space-between;gap:8px;font-size:13.5px;margin-bottom:6px}.sl .top b{font-weight:700}
+input[type=range]{width:100%;margin:0;accent-color:var(--blue)}
+.score{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-top:4px}.score .big{font-size:84px;font-weight:700;letter-spacing:-.05em;line-height:1}
+.stack{display:flex;height:12px;border-radius:6px;overflow:hidden;background:var(--track);margin-top:18px}.stack div{background:var(--blue)}
+.legend{display:grid;grid-template-columns:1fr auto;gap:6px 16px;margin-top:14px;font-size:13px}
+.legend .k{display:flex;align-items:center;gap:8px;color:var(--t2)}.legend .sw{width:8px;height:8px;border-radius:2px;background:var(--blue)}.legend b{font-weight:600}
+/* timeline */
+.tl{width:100%}.tl .r{display:flex;align-items:center;padding:5px 0}.tl .lab{width:26%;padding-right:10px;font-size:13px}.tl .ax{width:74%;position:relative;height:14px}
+.tl .ax .ln{position:absolute;left:0;right:0;top:6px;height:1px;background:var(--bds)}.tl .bar{position:absolute;top:1px;bottom:1px;background:var(--blue);border-radius:7px}
+.tl .tk{position:absolute;font-size:11px;color:var(--t3)}
+.tl .dot{position:absolute;top:1px;width:14px;height:14px;margin-left:-7px;border-radius:7px;border:2px solid var(--blue)}
+.tl .dot.live{background:var(--blue)}
+/* funnel */
+.fn{display:block;width:100%;text-align:left;background:transparent;border:none;padding:5px 0;cursor:pointer;color:inherit}
+.fn .h{display:flex;justify-content:space-between;font-size:12.5px;color:var(--t2);font-weight:500;margin-bottom:4px;gap:8px}.fn.on .h{color:var(--bink);font-weight:700}
+.fn .tr{height:10px;border-radius:5px;background:var(--track)}.fn .fl{height:10px;border-radius:5px;background:var(--blue)}
+label.sel{display:flex;flex-direction:column;gap:6px;flex:1 1 150px;min-width:0}
+select{padding:9px 12px;border-radius:12px;border:1px solid var(--bd);background:var(--tile);color:var(--t1);font-size:14px;width:100%}
+/* plan */
+.stg{display:flex;width:100%;text-align:left;align-items:center;gap:12px;padding:11px 12px;border-radius:14px;border:none;cursor:pointer;background:transparent;margin-bottom:2px;color:inherit}
+.stg.on{background:var(--bsoft)}.stg .a{flex:1 1 auto;min-width:0}.stg .a b{display:block;font-size:14px;font-weight:600}.stg .a span{display:block;font-size:12.5px;color:var(--t2);margin-top:2px}
+.stg .b{flex:0 0 auto;text-align:right;font-size:12.5px;color:var(--t2)}.stg .b .chip{margin-top:4px}
+.chk{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:transparent;border:none;padding:8px 0;cursor:pointer;color:var(--t1);font-size:14px}
+.chk .bx{width:20px;height:20px;border-radius:6px;flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;border:1.5px solid var(--bdx);color:#fff;font-size:13px;font-weight:700}
+.chk[aria-checked=true] .bx{background:var(--blue);border-color:var(--blue)}
+.next{border-left:4px solid var(--blue)}
+ul.l{margin:10px 0 0;padding-left:18px;font-size:13.5px;color:var(--t2);line-height:1.6}
+/* systems */
+.svgwrap{overflow-x:auto;margin-top:18px}.svgwrap svg{display:block;width:100%;min-width:620px;height:auto}
+.sn{cursor:pointer}.sn rect{fill:var(--card);stroke:var(--bd);stroke-width:1}.sn.on rect{fill:var(--bsoft);stroke:var(--blue);stroke-width:2.5}
+.sn .nm{font-size:16px;font-weight:700;fill:var(--t1)}.sn .sb{font-size:11px;fill:var(--t2)}
+.ed{stroke:var(--bdx);stroke-width:1.25;opacity:.5}.ed.hot{stroke:var(--blue);stroke-width:2.5;opacity:1}
+.edl{font-size:12px;fill:var(--t1);stroke:var(--card);stroke-width:4;paint-order:stroke}
+/* ai */
+.mono{white-space:pre-wrap;font-size:13px;line-height:1.6;color:var(--t2);font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.ai-i{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--bds)}.ai-i .a{flex:1 1 300px;min-width:0}.ai-i .a b{display:block;font-size:14.5px;font-weight:600}.ai-i .a span{display:block;font-size:12.5px;color:var(--t2);margin-top:2px}
+.btn.sm{padding:7px 16px;background:var(--blue);color:#fff;border:none;font-weight:700}
+.foot{font-size:12.5px;color:var(--t3);line-height:1.6;padding:0 4px;max-width:900px}
+.d90{font-size:48px;font-weight:700;letter-spacing:-.04em;color:var(--bink);line-height:1}
+.g4{grid-template-columns:repeat(4,1fr)}@media (max-width:1050px){.g4{grid-template-columns:repeat(2,1fr)}}@media (max-width:640px){.g4{grid-template-columns:1fr}}
+.xcard h3{font-size:17px;font-weight:700;margin:8px 0 0;line-height:1.3}.xcard p{font-size:13.5px;color:var(--t2);margin:10px 0 0;line-height:1.6}
+@media (max-width:939px){.live-float{display:none}.live-inline{display:block}.hero-text{padding-right:0}.hero{padding-top:0}.hero h1{font-size:34px}}
+@media (max-width:899px){.kstrip{grid-template-columns:repeat(2,1fr)}.kstrip>div:last-child{grid-column:1/-1}}
+@media (max-width:700px){.pills button{padding:8px 12px;font-size:13px}.wrap{padding:20px 14px 56px;gap:30px}.card{padding:20px}.card.hero-card{padding:22px}.score .big{font-size:68px}.shead h2{font-size:23px}.kstrip>div{padding:16px}.live .n{font-size:52px}}
+</style>
+</head>
+<body>
+<main class="wrap">
+<header class="hero" id="hero"></header>
+<section class="sec" id="health"></section>
+<section class="sec" id="touch"></section>
+<section class="sec" id="portfolio"></section>
+<section class="sec" id="systems"></section>
+<section class="sec" id="ai"></section>
+<section class="sec" id="plan90"></section>
+<section class="sec" id="exp"></section>
+<footer class="foot">Customers, accounts, scores, and dates on this page are made up. Tier cutoffs, timelines, and score weights are working assumptions to test against real data. The industrial software scenario is illustrative and does not describe any real company's customers or products. This is an independent portfolio piece.</footer>
+</main>
+<script>
+(function(){
+"use strict";
+var BLUE="#1F5BFF";
+var TIER_LABEL={high:"High-touch",mid:"Mid-touch",tech:"Tech-touch"};
+var TIER_OPTS=[["high","High-touch"],["mid","Mid-touch"],["tech","Tech-touch"]];
+var STAGES=[
+{name:"1. Handoff from sales",short:"Handoff",exit:"Handoff note complete: sites, products bought, promised outcomes, key contacts",
+ owner:{high:"Sales rep and named CSM",mid:"Sales rep and CSM",tech:"Automated from the closed-won deal"},
+ deliverable:{high:"Handoff note with site list, contract scope, and stakeholder map",mid:"Handoff note with scope and contacts",tech:"Account and welcome journey created in Gainsight"},
+ bars:{high:[0,1],mid:[0,1],tech:[0,1]},items:["Sites and products confirmed against the order","Promised outcomes written down","Account and contacts set up in Gainsight"],next:"Confirm scope and promised outcomes with Sales"},
+{name:"2. Kickoff",short:"Kickoff",exit:"Goals, owners, and timeline agreed in writing",
+ owner:{high:"CSM with the sponsor, plant leads, OT and IT",mid:"CSM with the plant lead and an IT contact",tech:"Gainsight welcome series and setup guide"},
+ deliverable:{high:"Success plan with site-by-site goals",mid:"Shared plan and checklist",tech:"Setup guide and checklist"},
+ bars:{high:[1,2],mid:[1,2],tech:[1,2]},items:["Kickoff held with the sponsor","Success criteria agreed","Named owners on both sides"],next:"Hold the kickoff and agree success criteria"},
+{name:"3. Data discovery",short:"Data discovery",exit:"Data sources, tags, historian, and P&IDs confirmed; risks logged",
+ owner:{high:"CSM and a services engineer, site by site",mid:"CSM with a services engineer",tech:"Customer, through a connectivity checklist"},
+ deliverable:{high:"Site data inventory and risk log",mid:"Completed connectivity checklist",tech:"Self-check with automatic flags"},
+ bars:{high:[2,5],mid:[2,3],tech:[1,3]},items:["Historian and data sources identified","Asset list and P&IDs received","Network and security contacts named"],next:"Finish the data inventory and log the risks"},
+{name:"4. Connect and configure",short:"Connect",exit:"Edge connector live, data validated, models configured, security review passed",
+ owner:{high:"Services engineers; CSM tracks",mid:"Services engineer with CSM check-ins",tech:"Customer using templates; Support on call"},
+ deliverable:{high:"Validated data feed and configured models for the first site",mid:"Validated feed and standard models",tech:"Standard model library switched on"},
+ bars:{high:[4,10],mid:[3,6],tech:[2,5]},items:["Security and network review passed","Data feed validated","Models and dashboards configured"],next:"Clear the connection and configuration blockers"},
+{name:"5. Training",short:"Training",exit:"Named users trained by role",
+ owner:{high:"CSM and trainers",mid:"CSM or cohort trainer",tech:"Self-serve library"},
+ deliverable:{high:"Role-based sessions for operations and reliability, plus quick guides",mid:"Cohort session with recordings",tech:"Short videos and articles by role"},
+ bars:{high:[8,11],mid:[5,7],tech:[4,6]},items:["Users named by role","Sessions delivered","Quick guides shared"],next:"Schedule role-based training"},
+{name:"6. First insights",short:"First insights",exit:"In daily use; first insights reviewed with the customer",
+ owner:{high:"CSM, services, and the customer's reliability lead",mid:"CSM",tech:"Customer; Support through cases"},
+ deliverable:{high:"First insights review and a template for the next site",mid:"First insights call",tech:"Go-live confirmation and an automated check-in"},
+ bars:{high:[10,12],mid:[7,8],tech:[5,6]},items:["Go-live checklist passed","First insights reviewed with the customer","Next site or next step scheduled"],next:"Review first insights with the customer"},
+{name:"7. Value review",short:"Value review",exit:"Results confirmed against the success criteria",
+ owner:{high:"CSM with the sponsor",mid:"CSM",tech:"Gainsight value summary; CSM only if flagged"},
+ deliverable:{high:"Value review against the success criteria",mid:"Value summary and usage snapshot",tech:"Automated value summary and a short survey"},
+ bars:{high:[20,22],mid:[11,12],tech:[9,10]},items:["Usage and data health reviewed","Results compared with success criteria","Feedback collected"],next:"Hold the value review"},
+{name:"8. Handoff to ongoing CS",short:"CS handoff",exit:"Ongoing plan, renewal date, and owner set",
+ owner:{high:"Named CSM for the renewal cycle",mid:"CSM pod",tech:"Digital CS program"},
+ deliverable:{high:"Plan for the next cycle, renewal forecast entry, expansion notes to Sales",mid:"Plan and renewal forecast entry",tech:"Standard lifecycle journey and health monitoring"},
+ bars:{high:[22,24],mid:[12,13],tech:[10,11]},items:["Success plan for the next cycle","Renewal date and owner set","Expansion ideas passed to Sales"],next:"Set the renewal plan and hand the account to ongoing CS"}
+];
+var AXIS_MAX=24,MONTHS=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"],DAY=86400000;
+var NOW=new Date();var TODAY=Date.UTC(NOW.getFullYear(),NOW.getMonth(),NOW.getDate());var BOOK=1500;
+function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");}
+function fmtDate(ms){var d=new Date(ms);return MONTHS[d.getUTCMonth()]+" "+d.getUTCDate();}
+function num(n){return Number(n).toLocaleString("en-US");}
+function weeksText(b){var s=b[0]+1;return b[1]===s?"Week "+s:"Weeks "+s+" to "+b[1];}
+var TOUCHES={
+high:[[1,"Executive kickoff with sponsor, plant leads, OT and IT","CSM",1],[3,"Data connectivity workshop: historian, tags, network zones","CSM and services engineer",1],[5,"Security and network review with customer IT","Services engineer",1],[9,"Training for operations and reliability engineers, first site","CSM and trainers",1],[12,"First insights review with the reliability lead","CSM",1],[15,"Kickoff for the next site, built from the first site's template","CSM",1],[21,"Value review with the sponsor","CSM",1],[24,"Renewal and expansion plan with Sales","CSM and sales rep",1]],
+mid:[[1,"Kickoff call with the plant lead and IT contact","CSM",1],[2,"Connectivity checklist walkthrough","CSM",1],[4,"Configuration check-in","CSM and services engineer",0],[6,"Cohort training session with recordings","Trainer",1],[8,"First insights call","CSM",1],[12,"Value check-in","CSM",1],[13,"Handoff to the CSM pod","CSM pod",0]],
+tech:[[1,"Welcome email and setup guide","Gainsight journey",0],[2,"Connectivity self-check and open office hours","Digital CS",0],[4,"In-product checklist and training library","Gainsight journey",0],[6,"Go-live confirmation","Gainsight journey",0],[8,"Pulse survey","Gainsight journey",0],[10,"Automated value summary; a CSM steps in only if health drops","Digital CS",0]]};
+var TOUCH_FACTS={
+high:["Multi-site operators: refiners, chemical producers, large pipeline and power companies","Named CSM with a services engineer, rolling out one site at a time","Weekly during rollout, then every other week","CSM lead and the sponsor look at any flag within the week"],
+mid:["One or two sites, one product, standard data sources","CSM pod with a shared services engineer","Every other week, plus group training sessions","Pod lead reviews flagged accounts within the week"],
+tech:["Single site on a standard model library","Digital CS pool working from Gainsight journeys","Automated milestones, with office hours","A health drop opens a CTA that routes to a CSM"]};
+var TOUCH_TOTAL={high:"24 weeks for the first three sites",mid:"13 weeks",tech:"11 weeks"};
+var INDUSTRIES=["Refining","Chemicals","Midstream","Pulp and paper","Power","Biofuels","Mining and metals","Life sciences"];
+var RAW=["Gulfline Refining Co.|Refining|Asset Performance|4","Meridian Chemical Group|Chemicals|Production Intelligence|5","Tallgrass Midstream Partners|Midstream|Cloud SCADA|6","Ridgeway Power and Light|Power|Asset Performance|3","Cedar Ridge Paper|Pulp and paper|Production Intelligence|2","Harbor Point Petrochemicals|Chemicals|Asset Performance|2","Brightwater Biofuels|Biofuels|Production Intelligence|2","Ironbark Minerals|Mining and metals|Asset Performance|2","Lakeshore Specialty Chemicals|Chemicals|Production Intelligence|2","Northfield Pipeline Services|Midstream|Cloud SCADA|2","Summit Steel Works|Mining and metals|Production Intelligence|2","Pinecrest Pulp and Board|Pulp and paper|Asset Performance|2","Delta Gulf Terminals|Refining|Production Intelligence|2","Alder Pharma Manufacturing|Life sciences|Production Intelligence|2","Westmoor Cogeneration|Power|Asset Performance|2","Redstone Ethanol|Biofuels|Asset Performance|2","Oakline Resins|Chemicals|Production Intelligence|1","Juniper Gas Gathering|Midstream|Cloud SCADA|1","Kestrel Coatings|Chemicals|Asset Performance|1","Marlow Paperboard|Pulp and paper|Production Intelligence|1","Stonebridge Utilities|Power|Asset Performance|1","Quarry Hill Aggregates|Mining and metals|Production Intelligence|1","Foxhall Renewable Fuels|Biofuels|Production Intelligence|1","Granite Bay Refining|Refining|Asset Performance|1","Elmwood Biologics|Life sciences|Production Intelligence|1","Dunmore Fertilizer|Chemicals|Asset Performance|1","Hollis Pipeline Co.|Midstream|Cloud SCADA|1","Vantage Peak Power|Power|Production Intelligence|1","Larkspur Packaging Films|Chemicals|Production Intelligence|1","Crestview Foundry|Mining and metals|Asset Performance|1","Inlet Harbor Storage|Midstream|Cloud SCADA|1","Fairmont Cement|Mining and metals|Production Intelligence|1","Millbrook Paper|Pulp and paper|Asset Performance|1","Newport Terminal Services|Refining|Production Intelligence|1","Orchard Lane Biotech|Life sciences|Asset Performance|1","Upland Sugar and Ethanol|Biofuels|Production Intelligence|1","Zephyr Gas Compression|Midstream|Cloud SCADA|1","Ashford Lime|Mining and metals|Asset Performance|1","Yarrow Specialty Paper|Pulp and paper|Production Intelligence|1","Eastgate Cogeneration|Power|Asset Performance|1"];
+var HIGH_OWNERS=["Avery","Jordan","Riley","Casey"],MID_OWNERS=["Pod A, Morgan","Pod B, Taylor","Pod C, Sam"];
+var SEED=3;
+function rnd(){SEED=(SEED*1664525+1013904223)%4294967296;return SEED/4294967296;}
+function bandOf(h){return h>=70?"Healthy":h>=50?"Watch":"At risk";}
+var ACCOUNTS=RAW.map(function(row,i){
+ var p=row.split("|"),sites=Number(p[3]);
+ var tier=sites>=3?"high":sites===2?"mid":"tech";
+ var stage=Math.floor(Math.pow(rnd(),1.25)*8);
+ var bar=STAGES[stage].bars[tier],expected=(bar[1]-bar[0])*7;
+ var daysInStage=Math.max(1,Math.floor(rnd()*expected*1.8));
+ var health=Math.round(55+rnd()*40);
+ if(rnd()<0.15)health=Math.round(30+rnd()*18);
+ var doneNow=Math.floor(rnd()*3);
+ var stalled=daysInStage>expected*1.5,lowHealth=health<50;
+ var sitesLive=0;
+ if(stage===5)sitesLive=1;
+ if(stage>=6)sitesLive=sites>2?1+Math.floor(rnd()*(sites-1)):sites;
+ return {id:"A"+(i+1<10?"0":"")+(i+1),name:p[0],industry:p[1],product:p[2],sites:sites,sitesLive:sitesLive,tier:tier,
+  owner:tier==="high"?HIGH_OWNERS[i%4]+", named CSM":tier==="mid"?MID_OWNERS[i%3]:"Digital CS pool",
+  stage:stage,health:health,daysInStage:daysInStage,doneNow:doneNow,start:TODAY-(bar[0]*7+daysInStage)*DAY,stalled:stalled,lowHealth:lowHealth,atRisk:stalled||lowHealth};
+});
+var SCALE=BOOK/ACCOUNTS.length;
+function riskReason(a){var parts=[];if(a.lowHealth)parts.push("health score of "+a.health);
+ if(a.stalled){var b=STAGES[a.stage].bars[a.tier];parts.push(a.daysInStage+" days in "+STAGES[a.stage].short.toLowerCase()+" against a usual "+(b[1]-b[0])*7);}
+ return parts.join(" and ");}
+function nextAction(a){if(a.stalled)return "Call the sponsor, name the blocker, and open a CTA in Gainsight";
+ if(a.lowHealth)return "Open a risk CTA and book a recovery call this week";return STAGES[a.stage].next;}
+function stageDue(a,s){return a.start+STAGES[s].bars[a.tier][1]*7*DAY;}
+function tierStats(t){
+ var list=ACCOUNTS.filter(function(a){return a.tier===t;}),n=list.length;
+ var proj=list.map(function(a){var bar=STAGES[a.stage].bars[a.tier];
+  var over=a.stalled?Math.ceil((a.daysInStage-(bar[1]-bar[0])*7)/7):0;
+  return STAGES[5].bars[t][1]+(a.stage<=5?over:0);}).sort(function(x,y){return x-y;});
+ var mid=Math.floor(n/2),median=n%2?proj[mid]:(proj[mid-1]+proj[mid])/2;
+ var risk=list.filter(function(a){return a.atRisk;}).length;
+ return {accounts:Math.round(n*SCALE),atRisk:Math.round(risk*SCALE),
+  review:Math.round(list.filter(function(a){return !a.atRisk&&bandOf(a.health)==="Watch";}).length*SCALE),
+  medianWeeks:median,plan:STAGES[5].bars[t][1],
+  onTime:Math.round(100*(n-list.filter(function(a){return a.stalled;}).length)/n),
+  live:Math.round(list.filter(function(a){return a.stage>=5;}).length*SCALE),onTrack:Math.round(100*(n-risk)/n)};}
+var SIGNALS=[
+{key:"data",label:"Plant data connected",weight:25,play:"Connectivity session: put the customer's OT and IT leads on a call with a services engineer and fix the feed."},
+{key:"users",label:"Weekly active users",weight:25,play:"Adoption push: run a short session for the roles that are not logging in and name a champion at each site."},
+{key:"miles",label:"Milestones on time",weight:20,play:"Plan reset: agree new dates with the sponsor and put the blocker and its owner in writing."},
+{key:"tix",label:"Open support tickets",weight:15,play:"Case review with Support: group the repeat issues, agree one fix and a date, and tell the customer."},
+{key:"spons",label:"Sponsor engagement",weight:15,play:"Sponsor reset: the CSM lead calls the sponsor to confirm the goals and what success looks like."}];
+var BAND_PLAY={Healthy:{title:"Stay the course",steps:["Keep the normal cadence for the tier","Log the win for the next value review"]},
+ Watch:{title:"Check-in CTA",steps:["CSM reaches out this week","Re-score in two weeks"]},
+ "At risk":{title:"Risk CTA and recovery plan",steps:["CSM lead joins and the sponsor gets a call this week","Dated recovery plan, reviewed weekly"]}};
+var PLAY_OWNER={high:"Named CSM, with the CSM lead pulled in on any risk",mid:"Pod CSM, with the pod lead on any risk",tech:"Digital CS pool, routed to a CSM on any risk"};
+var AI_INPUT=["KICKOFF NOTES: Gulfline Refining Co., site 1 of 4","Attendees: operations manager (sponsor), reliability lead, OT lead, IT security, our CSM and services engineer.","Reliability lead wants early warning on the main compressors and pumps. Sponsor wants first insights in about two months.","Site 1 runs a long-standing third-party historian. Tag naming differs from site to site.","P&IDs for site 1 are current. Site 3 drawings are partly out of date.","IT security needs a network review before any edge connector goes in."].join("\n");
+var AI_ITEMS=[
+{id:"k1",title:"Save the kickoff summary to the success plan",owner:"CSM",when:"Today",customer:false},
+{id:"k2",title:"Open the network and security review request",owner:"Customer IT security",when:"This week",customer:true},
+{id:"k3",title:"Export the site 1 tag list and map the historian naming",owner:"Customer OT lead",when:"Week 2",customer:true},
+{id:"k4",title:"Confirm the connector approach for the historian",owner:"Services engineer",when:"Week 2",customer:false},
+{id:"k5",title:"Draft success criteria for the compressors and pumps",owner:"CSM with the reliability lead",when:"Before week 3",customer:true},
+{id:"k6",title:"Flag the site 3 drawings as a risk",owner:"CSM",when:"Revisit at week 12",customer:false}];
+var AI_PLAN=["High-touch, rolled out one site at a time, with site 1 as the template for the other three","Start the security review in week 1 so it does not hold up configuration","Success criteria tied to the equipment the reliability lead named, reviewed at first insights","Standardize tag mapping once, then reuse it at sites 2 to 4"];
+var MODE_OPTS=[["auto","Autonomous"],["copilot","Co-pilot"],["paused","Paused"]];
+var MODE_NOTE={auto:"Saves internal items on its own. Anything a customer sees still waits for a person.",copilot:"Drafts everything. A person approves each item before it is saved or sent.",paused:"No drafts are made."};
+var SYS=[
+{id:"sf",label:"Salesforce",sub:"Accounts, sites, cases, knowledge",x:410,y:52,role:"The customer record: a parent account with a child record for each plant, the sales handoff, and every support case.",
+ lives:["Parent accounts and plant sites","The opportunity and the handoff from Sales","Support cases and knowledge articles","Contacts by role: operations, reliability, OT, IT"],inbound:["Order and contract terms from SAP","CTAs and tasks from Gainsight"],outbound:["Accounts, sites, contacts, and cases to Gainsight"]},
+{id:"sap",label:"SAP",sub:"Orders, contracts, entitlements, billing",x:115,y:190,role:"The commercial record. Customer Success reads it to know what the customer bought, for how many sites, and when it renews.",
+ lives:["Orders and contracts","Entitlements: which products and how many sites","Billing and invoicing"],inbound:["Orders from the sales process"],outbound:["Contract and entitlement data to Salesforce and Gainsight, usually through an integration layer"]},
+{id:"gs",label:"Gainsight",sub:"Health, CTAs, success plans, journeys",x:705,y:190,role:"The Customer Success workspace. It turns everything else into a health score, a plan for each site, and a next step.",
+ lives:["Health score for each account and site","CTAs (calls to action)","Success plans with site milestones","Journeys: the digital path for smaller accounts"],inbound:["Accounts and cases from Salesforce","Entitlements from SAP","Usage and connectivity data from the product"],outbound:["CTAs and tasks to Salesforce","Health score on the Salesforce account","Journey emails and surveys to customers"]},
+{id:"prod",label:"Product data",sub:"Usage and connectivity from the platform",x:410,y:318,role:"The most honest health signal: is plant data flowing, and are people using what it shows.",
+ lives:["Share of planned assets and tags streaming","Active users by role","Dashboards and alerts in use"],inbound:["Plant data through edge connectors"],outbound:["Usage and connectivity signals to Gainsight"]}];
+var EDGES=[["sap","sf","Orders, contract terms",0,0],["sf","gs","Accounts, sites, cases  /  CTAs, tasks, health",1,0],["sap","gs","Entitlements",0,1],["prod","gs","Usage and connectivity",0,0]];
+var NODE_W=200,NODE_H=72;
+var SYS_OPTS=[["sf","Salesforce"],["sap","SAP"],["gs","Gainsight"],["prod","Product data"]];
+function sysById(id){return SYS.filter(function(n){return n.id===id;})[0];}
+function clipPoint(ax,ay,bx,by,gap){var dx=bx-ax,dy=by-ay;var t=Math.min((NODE_W/2+gap)/Math.abs(dx||1e-9),(NODE_H/2+gap)/Math.abs(dy||1e-9));return [ax+dx*t,ay+dy*t];}
+function wrapText(s,n){var lines=[],cur="";s.split(" ").forEach(function(w){if((cur+" "+w).trim().length>n&&cur){lines.push(cur);cur=w;}else{cur=(cur+" "+w).trim();}});if(cur)lines.push(cur);return lines;}
+
+/* state */
+var S={tier:"high",fTier:"All",fIndustry:"All",fStage:"All",fHealth:"All",showAll:false,sel:null,planStage:0,checks:{},
+ vals:{data:82,users:65,miles:85,tix:2,spons:4},showStages:false,sys:"sf",mode:"copilot",aiRun:"idle",approved:{}};
+var firstRisk=ACCOUNTS.filter(function(a){return a.atRisk&&a.sites>1;})[0]||ACCOUNTS.filter(function(a){return a.atRisk;})[0]||ACCOUNTS[0];
+S.sel=firstRisk.id;S.planStage=firstRisk.stage;
+function selAcc(){return ACCOUNTS.filter(function(a){return a.id===S.sel;})[0];}
+
+/* html helpers */
+function $(id){return document.getElementById(id);}
+function pills(act,opts,val,label){return '<div class="pills" role="group" aria-label="'+esc(label)+'">'+opts.map(function(o){return '<button type="button" data-act="'+act+'" data-v="'+o[0]+'" aria-pressed="'+(o[0]===val)+'">'+esc(o[1])+'</button>';}).join("")+'</div>';}
+function chip(tone,txt){return '<span class="chip '+tone+'">'+esc(txt)+'</span>';}
+function bandTone(b){return b==="Healthy"?"good":b==="Watch"?"warn":"bad";}
+function kpi(l,v,d,size){return '<div class="kpi"><div class="eyebrow l">'+esc(l)+'</div><div class="v" style="font-size:'+size+'px">'+esc(v)+'</div><div class="d">'+esc(d)+'</div></div>';}
+function shead(k,t,sub){return '<div class="shead"><div class="eyebrow">'+esc(k)+'</div><h2>'+esc(t)+'</h2>'+(sub?'<p>'+esc(sub)+'</p>':'')+'</div>';}
+function table(cols,rows,selIdx){return '<div class="tablewrap"><table><thead><tr>'+cols.map(function(c){return '<th class="eyebrow">'+esc(c)+'</th>';}).join("")+'</tr></thead><tbody>'+rows.map(function(r,ri){return '<tr'+(ri===selIdx?' class="sel"':'')+'>'+r.map(function(c){return '<td>'+c+'</td>';}).join("")+'</tr>';}).join("")+'</tbody></table></div>';}
+function ul(items){return '<ul class="l">'+items.map(function(x){return '<li>'+esc(x)+'</li>';}).join("")+'</ul>';}
+
+/* HERO */
+function renderHero(){
+ var st=tierStats(S.tier),tl=TIER_LABEL[S.tier].toLowerCase();
+ var live='<div class="t">Live at first insights</div><div class="n">'+num(st.live)+'</div><div class="m">'+chip("good","On track")+'<span>'+st.onTrack+'% of '+tl+' accounts</span></div>';
+ var ks=[["Accounts in onboarding",num(st.accounts),"of about 1,500 in the book"],["At risk",String(st.atRisk),"low health or stalled"],["Needs review",String(st.review),"in the Watch band"],["Median weeks to first insight",String(st.medianWeeks),"plan is "+st.plan+" weeks"],["On-time milestones",st.onTime+"%","accounts not stalled"]];
+ var facts=[["Scenario","A fictional industrial software business onboarding customers plant by plant"],["What customers buy","An industrial software platform for asset performance and production intelligence, sold as SaaS, plus cloud SCADA sold as a subscription"],["Who they are","Refiners, chemical producers, pipeline operators, pulp and paper, power, biofuels, mining and metals, life sciences"],["What onboarding involves","Connecting plant data through edge connectors and historians, building asset models, a security review, training operators and reliability engineers, then proving value"]];
+ $("hero").innerHTML='<div class="card lift hero-card"><div class="hero-text"><div class="eyebrow">A framework by Thaddeus Price</div><h1>Customer Onboarding at Scale</h1>'+
+ '<p class="lede">About 1,500 industrial software accounts, from signed contract to first insight. A plant is live when its data is flowing and its people trust what they see. Pick a tier to see how that part of the book is doing.</p>'+
+ '<div class="eyebrow blue" style="margin-top:22px;margin-bottom:10px">Onboarding Command Center</div>'+pills("tier",TIER_OPTS,S.tier,"Touch tier")+'</div>'+
+ '<div class="card lift live live-inline">'+live+'</div>'+
+ '<div class="kstrip">'+ks.map(function(k){return '<div>'+kpi(k[0],k[1],k[2],38)+'</div>';}).join("")+'</div>'+
+ '<div class="grid facts" style="--min:220px">'+facts.map(function(r){return '<div><div class="eyebrow">'+esc(r[0])+'</div><div class="v">'+esc(r[1])+'</div></div>';}).join("")+'</div></div>'+
+ '<div class="card lift live live-float">'+live+'</div>';
+}
+
+/* HEALTH */
+var PRESETS=[["Healthy rollout",{data:92,users:80,miles:95,tix:1,spons:5}],["Data not flowing",{data:35,users:50,miles:60,tix:4,spons:3}],["Support-heavy",{data:70,users:60,miles:70,tix:10,spons:2}]];
+var SLIDERS=[["data","Planned assets streaming data",0,100,"%"],["users","Named users active each week",0,100,"%"],["miles","Milestones hit on time",0,100,"%"],["tix","Open support tickets",0,12,""],["spons","Sponsor engagement, 1 to 5",1,5," of 5"]];
+var OPAC=[1,.78,.6,.45,.32];
+function renderHealthShell(){
+ $("health").innerHTML=shead("Health score","Is the plant's data flowing?","For industrial software, that is the first thing I want to know. Move a slider and watch the score and the play change.")+
+ '<div class="card"><div class="hcols"><div>'+SLIDERS.map(function(s){return '<div class="sl"><div class="top"><label for="sl-'+s[0]+'">'+esc(s[1])+'</label><b id="sv-'+s[0]+'"></b></div><input type="range" id="sl-'+s[0]+'" data-k="'+s[0]+'" min="'+s[2]+'" max="'+s[3]+'" step="1" value="'+S.vals[s[0]]+'"></div>';}).join("")+
+ '<div class="row" style="gap:8px;padding-top:14px">'+PRESETS.map(function(p,i){return '<button type="button" class="btn" data-act="preset" data-v="'+i+'">'+esc(p[0])+'</button>';}).join("")+'</div></div>'+
+ '<div id="hOut"></div></div></div>'+
+ '<div class="faint" style="font-size:13px;padding:0 4px">Weights: 25 plant data, 25 active users, 20 milestones, 15 tickets, 15 sponsor engagement. Each ticket costs ten points on its scale. I would tune all of this against real renewals in the first quarter.</div>';
+ updateHealth();
+}
+function updateHealth(){
+ var v=S.vals;
+ SLIDERS.forEach(function(s){var el=$("sv-"+s[0]);if(el)el.textContent=v[s[0]]+s[4];var inp=$("sl-"+s[0]);if(inp&&Number(inp.value)!==v[s[0]])inp.value=v[s[0]];});
+ var norm={data:v.data,users:v.users,miles:v.miles,tix:Math.max(0,100-v.tix*10),spons:((v.spons-1)/4)*100};
+ var contrib=SIGNALS.map(function(s){return s.weight*norm[s.key]/100;});
+ var score=Math.round(contrib.reduce(function(a,c){return a+c;},0)),band=bandOf(score);
+ var weakest=SIGNALS[0];SIGNALS.forEach(function(s){if(norm[s.key]<norm[weakest.key])weakest=s;});
+ var weakNeeds=norm[weakest.key]<60;
+ $("hOut").innerHTML='<div class="eyebrow">Health score</div><div class="score"><span class="big">'+score+'</span><span class="faint" style="font-size:18px">/ 100</span>'+chip(bandTone(band),band)+'</div>'+
+ '<div class="stack" aria-hidden="true">'+contrib.map(function(c,i){return '<div title="'+esc(SIGNALS[i].label)+': '+c.toFixed(1)+'" style="width:'+c+'%;opacity:'+OPAC[i]+'"></div>';}).join("")+'</div>'+
+ '<div class="legend">'+SIGNALS.map(function(s,i){return '<span class="k"><span class="sw" style="opacity:'+OPAC[i]+'"></span>'+esc(s.label)+'</span><b>'+contrib[i].toFixed(1)+' of '+s.weight+'</b>';}).join("")+'</div>'+
+ '<div class="tile" style="margin-top:20px"><div class="eyebrow">Play triggered</div><div style="font-size:18px;font-weight:700;margin-top:6px">'+esc(BAND_PLAY[band].title)+'</div><div class="muted" style="font-size:13.5px;margin-top:6px;line-height:1.5">'+esc(BAND_PLAY[band].steps.join(". ")+".")+'</div>'+
+ (weakNeeds?'<div style="font-size:13.5px;margin-top:12px;line-height:1.5"><b>'+esc("Weakest signal, "+weakest.label.toLowerCase()+". ")+'</b><span class="muted">'+esc(weakest.play)+'</span></div>':'')+
+ '<div class="faint" style="font-size:13px;margin-top:12px">'+esc("Owner in "+TIER_LABEL[S.tier].toLowerCase()+": "+PLAY_OWNER[S.tier])+'</div></div>';
+}
+
+/* TOUCH */
+function timelineHtml(tier){
+ var ticks=[0,4,8,12,16,20,24];function pos(w){return (w/AXIS_MAX*100)+"%";}
+ var h='<div class="tl"><div class="r" style="align-items:flex-end;margin-bottom:6px"><div class="lab"></div><div class="ax" style="height:16px">'+ticks.map(function(k){return '<span class="tk" style="left:'+pos(k)+';transform:'+(k===0?"none":k===AXIS_MAX?"translateX(-100%)":"translateX(-50%)")+'">'+k+'</span>';}).join("")+'</div></div>';
+ STAGES.forEach(function(s){var b=s.bars[tier];h+='<div class="r"><div class="lab">'+esc(s.short)+'</div><div class="ax"><div class="ln"></div><div class="bar" title="'+weeksText(b)+'" style="left:'+pos(b[0])+';width:'+pos(b[1]-b[0])+'"></div></div></div>';});
+ h+='<div class="r" style="padding:12px 0 2px;margin-top:8px;border-top:1px solid var(--bds)"><div class="lab muted">Touchpoints</div><div class="ax" style="height:16px">'+TOUCHES[tier].map(function(k){return '<div class="dot'+(k[3]?' live':'')+'" title="Week '+k[0]+': '+esc(k[1])+'" style="left:'+pos(k[0])+'"></div>';}).join("")+'</div></div></div>';
+ return h;
+}
+function renderTouch(){
+ var f=TOUCH_FACTS[S.tier],tier=S.tier;
+ var rows=[["Typical customer",f[0]],["Coverage",f[1]],["Cadence",f[2]],["Escalation",f[3]],["Window",TOUCH_TOTAL[tier]+" from closed-won to ongoing CS"]];
+ $("touch").innerHTML=shead("Touch model",TIER_LABEL[tier]+" accounts","Complexity drives the tier. A refiner with four sites and a third-party historian needs a person in the room. A single-site plant on a standard model library does not.")+
+ '<div class="card">'+pills("tier",TIER_OPTS,tier,"Touch tier")+
+ '<div class="grid" style="--min:220px;margin-top:22px;gap:20px">'+rows.map(function(r){return '<div><div class="eyebrow">'+esc(r[0])+'</div><div style="font-size:14px;margin-top:6px;line-height:1.5">'+esc(r[1])+'</div></div>';}).join("")+'</div>'+
+ '<div style="margin-top:26px">'+timelineHtml(tier)+'</div><div class="faint" style="font-size:12.5px;margin-top:8px">Filled markers are live touchpoints. Rings are digital.</div>'+
+ '<div style="margin-top:18px">'+table(["When","Touchpoint","Led by"],TOUCHES[tier].map(function(k){return ["Week "+k[0],esc(k[1]),esc(k[2])];}))+'</div>'+
+ '<div style="margin-top:18px"><button type="button" class="btn" data-act="stages" aria-expanded="'+S.showStages+'">'+(S.showStages?"Hide stage details":"Show stage details")+'</button>'+
+ (S.showStages?'<div style="margin-top:14px">'+table(["Stage","Owner","Exit criteria","Deliverable"],STAGES.map(function(s){return [esc(s.name),esc(s.owner[tier]),esc(s.exit),esc(s.deliverable[tier])];}))+'</div>':'')+'</div></div>';
+}
+
+/* PORTFOLIO */
+function passes(a,ignoreStage){
+ if(S.fTier!=="All"&&TIER_LABEL[a.tier]!==S.fTier)return false;
+ if(S.fIndustry!=="All"&&a.industry!==S.fIndustry)return false;
+ if(!ignoreStage&&S.fStage!=="All"&&STAGES[a.stage].short!==S.fStage)return false;
+ if(S.fHealth!=="All"&&bandOf(a.health)!==S.fHealth)return false;return true;}
+function selectHtml(id,label,val,opts){return '<label class="sel"><span class="eyebrow">'+esc(label)+'</span><select id="'+id+'" data-f="'+id+'">'+opts.map(function(o){return '<option value="'+esc(o)+'"'+(o===val?' selected':'')+'>'+esc(o)+'</option>';}).join("")+'</select></label>';}
+function renderPortfolioShell(){
+ $("portfolio").innerHTML=shead("Portfolio","The book, account by account",ACCOUNTS.length+" example accounts stand in for the 1,500, so each row represents about "+Math.round(SCALE)+". Filter the book, then click an account to open its plan.")+
+ '<div class="card"><div class="row" style="gap:14px;align-items:flex-end">'+
+ selectHtml("fTier","Tier",S.fTier,["All","High-touch","Mid-touch","Tech-touch"])+selectHtml("fIndustry","Industry",S.fIndustry,["All"].concat(INDUSTRIES))+
+ selectHtml("fStage","Stage",S.fStage,["All"].concat(STAGES.map(function(s){return s.short;})))+selectHtml("fHealth","Health",S.fHealth,["All","Healthy","Watch","At risk"])+'</div><div id="pfDyn"></div></div>'+
+ '<div class="card" id="plan"></div>';
+ renderPortfolio();renderPlan();
+}
+function renderPortfolio(){
+ var inView=ACCOUNTS.filter(function(a){return passes(a,false);}).sort(function(x,y){return Number(y.atRisk)-Number(x.atRisk)||x.health-y.health;});
+ var forFunnel=ACCOUNTS.filter(function(a){return passes(a,true);});
+ var counts=STAGES.map(function(s,si){return forFunnel.filter(function(a){return a.stage===si;}).length;});
+ var fmax=Math.max.apply(null,[1].concat(counts));
+ var shown=S.showAll?inView:inView.slice(0,8);
+ var avg=inView.length?String(Math.round(inView.reduce(function(s,a){return s+a.health;},0)/inView.length)):"None";
+ ["fTier","fIndustry","fStage","fHealth"].forEach(function(id){var e=$(id);if(e&&e.value!==S[id])e.value=S[id];});
+ var funnel='<div class="eyebrow" style="margin-bottom:12px">Stage funnel</div>'+STAGES.map(function(s,si){var n=counts[si],on=S.fStage===s.short;
+  return '<button type="button" class="fn'+(on?' on':'')+'" data-act="funnel" data-v="'+si+'" aria-pressed="'+on+'"><div class="h"><span>'+esc(s.short)+'</span><span>'+n+', about '+Math.round(n*SCALE)+'</span></div><div class="tr"><div class="fl" style="width:'+(n/fmax*100)+'%;opacity:'+(S.fStage==="All"||on?1:.35)+'"></div></div></button>';}).join("");
+ var rows=shown.map(function(a){return ['<button type="button" class="link'+(a.id===S.sel?' on':'')+'" data-act="pick" data-v="'+a.id+'">'+esc(a.name)+'</button>',TIER_LABEL[a.tier],esc(a.industry),esc(a.product),String(a.sites),esc(STAGES[a.stage].short),String(a.health),a.atRisk?chip("bad","At risk"):chip("good","On track")];});
+ $("pfDyn").innerHTML='<div class="row" style="gap:28px;margin-top:24px">'+kpi("Accounts in view",String(inView.length),"about "+num(Math.round(inView.length*SCALE))+" of 1,500",32)+kpi("Flagged at risk",String(inView.filter(function(a){return a.atRisk;}).length),"low health or stalled",32)+kpi("Average health",avg,"across the view",32)+'</div>'+
+ '<div class="row" style="gap:28px;margin-top:26px"><div style="flex:1 1 280px;min-width:0">'+funnel+'</div><div style="flex:2 1 520px;min-width:0">'+
+ table(["Account","Tier","Industry","Product","Sites","Stage","Health","Status"],rows,shown.findIndex(function(a){return a.id===S.sel;}))+
+ (inView.length>8?'<button type="button" class="btn" style="margin-top:12px" data-act="showAll">'+(S.showAll?"Show fewer":"Show all "+inView.length)+'</button>':'')+
+ (inView.length===0?'<div class="muted" style="padding:16px 4px;font-size:14px">No accounts match these filters.</div>':'')+'</div></div>';
+}
+function isDone(a,s,k){var key=a.id+"|"+s+"|"+k;if(key in S.checks)return S.checks[key];return s<a.stage||(s===a.stage&&k<a.doneNow);}
+function doneCount(a,s){return [0,1,2].filter(function(k){return isDone(a,s,k);}).length;}
+function renderPlan(){
+ var sel=selAcc(),ps=S.planStage;
+ var owner=sel.owner.split(",");
+ var stg=STAGES.map(function(s,si){var n=doneCount(sel,si),due=stageDue(sel,si),label="Not started",tone="neutral";
+  if(n===3){label="Complete";tone="good";}else if(si===sel.stage&&sel.atRisk){label="At risk";tone="bad";}else if(due<TODAY){label="Overdue";tone="warn";}else if(n>0||si===sel.stage){label="In progress";tone="blue";}
+  return '<button type="button" class="stg'+(ps===si?' on':'')+'" data-act="pstage" data-v="'+si+'"><span class="a"><b>'+esc(s.name)+'</b><span>'+esc(s.owner[sel.tier])+'</span></span><span class="b">Due '+fmtDate(due)+', '+n+' of 3<br>'+chip(tone,label)+'</span></button>';}).join("");
+ var chk=STAGES[ps].items.map(function(item,k){var on=isDone(sel,ps,k);return '<button type="button" class="chk" role="checkbox" aria-checked="'+on+'" data-act="check" data-v="'+k+'"><span class="bx">'+(on?"\u2713":"")+'</span><span>'+esc(item)+'</span></button>';}).join("");
+ $("plan").innerHTML='<div class="row" style="gap:14px;align-items:flex-start;justify-content:space-between"><div style="min-width:0"><div class="eyebrow">Account plan</div><div style="font-size:28px;font-weight:700;letter-spacing:-.02em;margin-top:4px">'+esc(sel.name)+'</div><div class="muted" style="font-size:14px;margin-top:4px">'+esc(sel.industry+", "+sel.product+", "+TIER_LABEL[sel.tier].toLowerCase())+'</div></div>'+(sel.atRisk?chip("bad","At risk"):chip("good","On track"))+'</div>'+
+ '<div class="row" style="gap:32px;margin-top:22px">'+kpi("Health",String(sel.health),bandOf(sel.health),34)+kpi("Sites live",sel.sitesLive+" of "+sel.sites,"rolled out site by site",34)+kpi("Current stage",STAGES[sel.stage].short,"day "+sel.daysInStage,26)+kpi("Owner",owner[0],owner.length>1?owner.slice(1).join(",").trim():"pooled",26)+'</div>'+
+ '<div class="tile next" style="margin-top:22px"><div class="eyebrow">Next action</div><div style="font-size:15px;margin-top:6px;line-height:1.5">'+esc((sel.atRisk?"Flagged for "+riskReason(sel)+". ":"")+nextAction(sel))+'</div></div>'+
+ '<div class="row" style="gap:28px;margin-top:26px"><div style="flex:1 1 380px;min-width:0">'+stg+'</div><div style="flex:1 1 280px;min-width:0"><div class="tile" style="padding:20px"><div class="eyebrow">Checklist</div><div style="font-size:18px;font-weight:700;margin-top:4px">'+esc(STAGES[ps].name)+'</div><div style="margin-top:10px">'+chk+'</div><div class="muted" style="font-size:13px;margin-top:12px;line-height:1.5">'+esc("Exit criteria: "+STAGES[ps].exit+".")+'</div></div></div></div>';
+}
+
+/* SYSTEMS */
+function renderSystems(){
+ var n=sysById(S.sys);
+ var svg='<svg viewBox="0 0 820 372" role="img" aria-label="How data moves between Salesforce, SAP, Gainsight, and the product"><defs><marker id="arrN" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 1 1 L 9 5 L 1 9 z" style="fill:var(--bdx)"/></marker><marker id="arrH" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 1 1 L 9 5 L 1 9 z" fill="'+BLUE+'"/></marker></defs>';
+ EDGES.forEach(function(e){var A=sysById(e[0]),B=sysById(e[1]),p1=clipPoint(A.x,A.y,B.x,B.y,6),p2=clipPoint(B.x,B.y,A.x,A.y,6),hot=S.sys===e[0]||S.sys===e[1];
+  svg+='<g><line class="ed'+(hot?' hot':'')+'" x1="'+p1[0]+'" y1="'+p1[1]+'" x2="'+p2[0]+'" y2="'+p2[1]+'"'+(e[4]?' stroke-dasharray="6 5"':'')+' marker-end="url(#'+(hot?"arrH":"arrN")+')"'+(e[3]?' marker-start="url(#'+(hot?"arrH":"arrN")+')"':'')+'/>'+
+  (hot?'<text class="edl" x="'+(p1[0]+p2[0])/2+'" y="'+((p1[1]+p2[1])/2-8)+'" text-anchor="middle">'+esc(e[2])+'</text>':'')+'</g>';});
+ SYS.forEach(function(s){var lines=wrapText(s.sub,30);
+  svg+='<g class="sn'+(s.id===S.sys?' on':'')+'" data-act="sys" data-v="'+s.id+'" tabindex="0" role="button" aria-label="'+esc(s.label)+'"><rect x="'+(s.x-NODE_W/2)+'" y="'+(s.y-NODE_H/2)+'" width="'+NODE_W+'" height="'+NODE_H+'" rx="14"/><text class="nm" x="'+(s.x-NODE_W/2+18)+'" y="'+(s.y-8)+'">'+esc(s.label)+'</text>'+
+  lines.map(function(l,i){return '<text class="sb" x="'+(s.x-NODE_W/2+18)+'" y="'+(s.y+12+i*14)+'">'+esc(l)+'</text>';}).join("")+'</g>';});
+ svg+='</svg>';
+ $("systems").innerHTML=shead("Systems","Each system keeps what it does best","The data moves so nobody retypes it. Click a box to see what lives there and what flows through it.")+
+ '<div class="card">'+pills("sys",SYS_OPTS,S.sys,"System")+'<div class="svgwrap">'+svg+'</div><div style="font-size:15px;margin-top:8px;line-height:1.5">'+esc(n.role)+'</div>'+
+ '<div class="grid" style="--min:220px;margin-top:18px">'+[["Lives here",n.lives],["Flows in",n.inbound],["Flows out",n.outbound]].map(function(c){return '<div class="tile"><div class="eyebrow">'+c[0]+'</div>'+ul(c[1])+'</div>';}).join("")+'</div></div>';
+}
+
+/* AI */
+function aiStatus(it){if(S.approved[it.id])return "Approved";if(S.mode==="auto"&&!it.customer)return "Saved automatically";return "Needs approval";}
+function renderAi(){
+ var waiting=AI_ITEMS.filter(function(it){return aiStatus(it)==="Needs approval";});
+ var paused=S.mode==="paused",running=S.aiRun==="running";
+ var out="";
+ if(S.aiRun==="done"&&!paused){
+  out='<div style="margin-top:24px"><div class="row" style="gap:28px;align-items:flex-end;justify-content:space-between"><div class="row" style="gap:28px">'+kpi("Drafted",String(AI_ITEMS.length),"items",30)+kpi("Waiting for you",String(waiting.length),"need approval",30)+'</div>'+
+  '<button type="button" class="btn" data-act="approveAll"'+(waiting.length?'':' disabled')+' style="padding:9px 18px;font-size:13.5px;font-weight:700">Approve all</button></div><div style="margin-top:14px">'+
+  AI_ITEMS.map(function(it){var st=aiStatus(it);return '<div class="ai-i"><div class="a"><b>'+esc(it.title)+'</b><span>'+esc(it.owner+", "+it.when+(it.customer?", customer-facing":", internal"))+'</span></div>'+chip(st==="Needs approval"?"warn":"good",st)+(st==="Needs approval"?'<button type="button" class="btn sm" data-act="approve" data-v="'+it.id+'">Approve</button>':'')+'</div>';}).join("")+'</div>'+
+  '<div class="tile" style="margin-top:14px"><div class="eyebrow">Suggested plan</div>'+ul(AI_PLAN)+'</div></div>';}
+ $("ai").innerHTML=shead("AI co-pilot","Notes in, a reviewed plan out","AI drafts the plan, the runbook, and the follow-ups. A person approves anything that reaches a customer. This panel is a simulation: the output is pre-written and no model is called.")+
+ '<div class="card"><div class="row" style="gap:16px;align-items:center;justify-content:space-between"><div class="row" style="align-items:center;gap:14px"><span class="eyebrow">Mode</span>'+pills("mode",MODE_OPTS,S.mode,"Co-pilot mode")+'</div><div class="muted" style="font-size:13.5px;max-width:420px">'+esc(MODE_NOTE[S.mode])+'</div></div>'+
+ '<div class="tile mono" style="margin-top:20px">'+esc(AI_INPUT)+'</div><div style="margin-top:16px"><button type="button" class="btn primary" data-act="runAi"'+(paused||running?' disabled':'')+' style="padding:11px 22px;font-size:14px">'+(running?"Drafting...":"Draft from these notes")+'</button>'+(paused?'<span class="faint" style="font-size:13px;margin-left:12px">Paused. Switch the mode to draft.</span>':'')+'</div>'+out+
+ '<div class="faint" style="font-size:13px;margin-top:18px;line-height:1.5">Customer data stays inside approved tools and follows the company\'s data and export-control rules. Answers cite the article they came from, and anything about contracts or technical commitments goes to a person.</div></div>';
+}
+
+/* STATIC */
+function renderStatic(){
+ var d=[{d:"30",h:"Learn the book",items:["Sit with the people who run the CRM, ERP, and Customer Success platform and map what is actually there","Ride along on two live onboardings, one of them multi-site","Test the three tiers against real contracts and move accounts that do not fit","Measure how long connectivity takes today"]},
+ {d:"60",h:"Pilot one tier",items:["Run mid-touch accounts through the eight stages with the new checklists","Build the success plan and a first health score in the Customer Success platform with the admins","Draft site runbooks with AI from past rollouts, reviewed by a services engineer"]},
+ {d:"90",h:"Extend and teach",items:["Bring high-touch accounts in with a wave template for multi-site customers","Start the monthly value review","Write the onboarding guide the team trains and hires against","Agree targets with leadership for time to first insight, onboarding completion, early health, and 90-day retention"]}];
+ $("plan90").innerHTML=shead("First 90 days","How I would start")+'<div class="grid" style="--min:300px">'+d.map(function(c){return '<div class="card" style="padding:26px"><div class="row" style="align-items:baseline;gap:10px"><span class="d90">'+c.d+'</span><span class="eyebrow">days</span></div><div style="font-size:18px;font-weight:700;margin-top:10px">'+esc(c.h)+'</div>'+ul(c.items).replace('<ul class="l">','<ul class="l" style="margin-top:12px">').replace(/<li>/g,'<li style="margin-bottom:6px">')+'</div>';}).join("")+'</div>';
+ var x=[{k:"Atmosphere TV",h:"Implementation Manager and CSM, promoted three times in three years",b:"Led 500+ implementations and multi-location rollouts. I did fact-finding on every account, wrote the SOP for the third-party technicians, built the install checklist for each site, and documented on-site issues with a plan to resolve them, usually within a week."},
+ {k:"NinjaOne",h:"Account Manager",b:"About 90% retention across 305 accounts. When I inherited an unhappy account I asked to earn its trust, followed every support ticket until it was resolved, and they renewed."},
+ {k:"Tools",h:"Salesforce at Yeti, Atmosphere TV, and NinjaOne",b:"Scheduled tasks, knowledge articles, and some automation and reporting for my book. I have not worked in SAP or Gainsight, and I would learn both in the first 30 days."},
+ {k:"AI",h:"Building with AI",b:"I build products and workflows with AI and LLM tools every day. I know where AI saves hours and where a person has to stay in charge."}];
+ $("exp").innerHTML=shead("Where I've done this","The work behind the plan")+'<div class="grid g4">'+x.map(function(c){return '<div class="card xcard" style="padding:26px"><div class="eyebrow">'+esc(c.k)+'</div><h3>'+esc(c.h)+'</h3><p>'+esc(c.b)+'</p></div>';}).join("")+'</div>';
+}
+
+function renderTierViews(){renderHero();renderTouch();updateHealth();}
+
+/* events */
+document.addEventListener("click",function(ev){
+ var t=ev.target.closest?ev.target.closest("[data-act]"):null;if(!t)return;
+ var act=t.getAttribute("data-act"),v=t.getAttribute("data-v");
+ if(act==="tier"){S.tier=v;renderTierViews();}
+ else if(act==="preset"){S.vals=Object.assign({},PRESETS[Number(v)][1]);updateHealth();}
+ else if(act==="stages"){S.showStages=!S.showStages;renderTouch();}
+ else if(act==="funnel"){var nm=STAGES[Number(v)].short;S.fStage=S.fStage===nm?"All":nm;renderPortfolio();}
+ else if(act==="showAll"){S.showAll=!S.showAll;renderPortfolio();}
+ else if(act==="pick"){S.sel=v;S.planStage=selAcc().stage;renderPortfolio();renderPlan();
+  var p=$("plan").getBoundingClientRect();if(p.top>window.innerHeight*0.85){$("plan").scrollIntoView({behavior:"smooth",block:"start"});}}
+ else if(act==="pstage"){S.planStage=Number(v);renderPlan();}
+ else if(act==="check"){var a=selAcc(),key=a.id+"|"+S.planStage+"|"+v;S.checks[key]=!isDone(a,S.planStage,Number(v));renderPlan();}
+ else if(act==="sys"){S.sys=v;renderSystems();}
+ else if(act==="mode"){S.mode=v;renderAi();}
+ else if(act==="runAi"){S.aiRun="running";S.approved={};renderAi();setTimeout(function(){S.aiRun="done";renderAi();},900);}
+ else if(act==="approve"){S.approved[v]=true;renderAi();}
+ else if(act==="approveAll"){AI_ITEMS.forEach(function(it){if(aiStatus(it)==="Needs approval")S.approved[it.id]=true;});renderAi();}
+});
+document.addEventListener("keydown",function(ev){if((ev.key==="Enter"||ev.key===" ")&&ev.target.getAttribute&&ev.target.getAttribute("data-act")==="sys"&&ev.target.tagName.toLowerCase()==="g"){ev.preventDefault();S.sys=ev.target.getAttribute("data-v");renderSystems();var g=document.querySelector('.sn.on');if(g)g.focus();}});
+document.addEventListener("input",function(ev){var k=ev.target.getAttribute&&ev.target.getAttribute("data-k");if(k){S.vals[k]=Number(ev.target.value);updateHealth();}});
+document.addEventListener("change",function(ev){var f=ev.target.getAttribute&&ev.target.getAttribute("data-f");if(f){S[f]=ev.target.value;S.showAll=false;renderPortfolio();}});
+
+renderHero();renderHealthShell();renderTouch();renderPortfolioShell();renderSystems();renderAi();renderStatic();
+})();
+</script>
+</body>
+</html>
