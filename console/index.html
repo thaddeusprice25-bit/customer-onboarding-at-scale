@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Onboarding health console</title>
-<meta name="claude:search" content="An interactive customer onboarding console that scores account health from Salesforce, Gainsight and SAP reports and flags churn risk. A person filters 1,500 sample accounts, opens an account for its score breakdown and AI read, builds a two-week outreach plan by touch tier, imports CSV reports and exports delta files back to each system. Clean white interface (black in dark mode) with serif headings and hairline risk-by-stage bars, like a customer success platform or CSM command center.">
+<meta name="description" content="An interactive customer onboarding console that scores account health from Salesforce, Gainsight and SAP reports and flags churn risk. A person filters 1,500 sample accounts, opens an account for its score breakdown and risk read, builds a two-week outreach plan by touch tier, imports CSV reports and exports delta files back to each system. Clean white interface (black in dark mode) with serif headings and hairline risk-by-stage bars, like a customer success platform or CSM command center.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -53,11 +53,6 @@ nav a[aria-current=page]{color:var(--ink);background:none;box-shadow:inset 0 -2p
     <nav id="nav" aria-label="Views">
       <a href="#today">Today</a><a href="#accounts">Accounts</a><a href="#plan">Outreach plan</a><a href="#sources">Data sources</a><a href="#model">Scoring model</a>
     </nav>
-    <div class="seg" role="group" aria-label="AI engine">
-      <span>AI engine</span>
-      <button id="engRules" aria-pressed="true">Rules</button>
-      <button id="engClaude" aria-pressed="false" title="Live Claude reviews">Claude</button>
-    </div>
   </div>
 </header>
 
@@ -137,7 +132,7 @@ nav a[aria-current=page]{color:var(--ink);background:none;box-shadow:inset 0 -2p
 </style>
   <div class="band"><div class="wrap two">
     <div class="card"><div class="ch"><h2>Priority queue</h2><a href="#accounts">All accounts</a></div><ol id="queue" class="queue"></ol></div>
-    <div class="card"><div class="ch"><h2>This week</h2><button id="briefBtn" class="btn sm">Rewrite with Claude</button></div><div id="brief" class="brief"></div><h3 class="sub">Coming up</h3><div id="upcoming" class="upc"></div></div>
+    <div class="card"><div class="ch"><h2>This week</h2></div><div id="brief" class="brief"></div><h3 class="sub">Coming up</h3><div id="upcoming" class="upc"></div></div>
   </div></div>
 </section>
 
@@ -523,7 +518,7 @@ function planFor(a){
 /* ---------- state ---------- */
 let accounts=[],byId=new Map(),bySf=new Map(),byGs=new Map(),bySap=new Map();
 let plan=store.get('plan',null),notes=store.get('notes',{}),exported=store.get('exported',{sf:{},gs:{},sap:{}}),importLog=[];
-let cap=store.get('cap',6),engine='rules',aiCache={},SAMPLE=null,DL=null,openId=null;
+let cap=store.get('cap',6),DL=null,openId=null;
 const index=()=>{byId=new Map(accounts.map(a=>[a.id,a]));bySf=new Map(accounts.map(a=>[a.sfId,a]));byGs=new Map(accounts.filter(a=>a.gsid).map(a=>[a.gsid,a]));bySap=new Map(accounts.filter(a=>a.sapNo).map(a=>[a.sapNo,a]))};
 const recompute=()=>{accounts.forEach(compute)};
 
@@ -550,11 +545,9 @@ const savePlan=()=>store.set('plan',plan);
 const nextTouch=a=>{const p=plan.filter(x=>x.a===a.id&&!x.done).sort((x,y)=>x.date<y.date?-1:1)[0];return p?p.date:''};
 
 /* ---------- capabilities ---------- */
-(async()=>{try{if(window.claude?.use){SAMPLE=await window.claude.use('sample');DL=await window.claude.use('downloads')}}catch(e){}
-  if(!SAMPLE){const b=$('#engClaude');b.disabled=true;b.title='Live Claude reviews work when this page is opened on claude.ai'}
-  renderBriefBtn()})();
 async function saveFile(name,data){
   if(DL){try{await DL.save({filename:name,data});toast(`Saved ${name}`);return true}catch(e){if(e&&/declin|cancel|abort/i.test(String(e.code||e.message||'')))return false}}
+  if(window.top===window){try{const u=URL.createObjectURL(new Blob([data],{type:'text/csv'})),l=document.createElement('a');l.href=u;l.download=name;document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);toast(`Saved ${name}`);return true}catch(e){}}
   $('#mTitle').textContent=name;$('#mText').value=data;$('#modal').hidden=false;return true}
 $('#mClose').onclick=()=>$('#modal').hidden=true;
 $('#mCopy').onclick=async()=>{try{await navigator.clipboard.writeText($('#mText').value);toast('Copied')}catch(e){$('#mText').select();toast('Select all and copy')}};
@@ -585,13 +578,12 @@ function renderToday(){
   const ini=n=>String(n||'?').split(/\s+/).map(w=>w[0]||'').slice(0,2).join('').toUpperCase();
   $('#queue').innerHTML=Q.map(a=>`<li data-id="${a.id}"><span class="pill p${a.P}">${a.P}</span><span class="av" aria-hidden="true">${esc(ini(a.contact))}</span><span><span class="qn">${esc(a.name)}</span><span class="qw">${esc(a.contact||'No contact')} · ${esc(a.flags[0]?a.flags[0].label:'On track')}</span></span><span class="score" style="color:${BCOL[a.band.k]}">${a.score}<small>${money(a.arr)}</small></span></li>`).join('');
   $$('#queue li').forEach(li=>li.onclick=()=>openDrawer(li.dataset.id));
-  if(!briefClaude)$('#brief').innerHTML=rulesBrief();
+  $('#brief').innerHTML=rulesBrief();
   const gls=accounts.filter(a=>a.stage<=4&&(a.goLive-TODAY)/864e5<=30&&a.goLive>=TODAY).sort((x,y)=>x.goLive-y.goLive);
   const behind=gls.filter(a=>a.behind>=14).length,ren=accounts.filter(a=>a.rd<=60).sort((x,y)=>x.rd-y.rd),renLow=ren.filter(a=>a.score<55).length;
   $('#upcoming').innerHTML=`<div data-go="gl"><span><b>${gls.length}</b> go-lives in the next 30 days</span><span class="dn">${behind} slipping</span></div><div data-go="rn"><span><b>${ren.length}</b> renewals in the next 60 days</span><span class="dn">${renLow} under 55</span></div><div data-go="ch"><span><b>${accounts.filter(a=>a.champ).length}</b> champion changes</span><span class="bl" style="display:inline">View</span></div>`;
   $$('#upcoming div').forEach(d=>d.onclick=()=>{Object.assign(F,{q:'',band:'',tier:'',stage:'',pri:'',flag:''});if(d.dataset.go==='gl')F.flag='Go-live slipping';if(d.dataset.go==='rn')F.flag='Renewal exposed';if(d.dataset.go==='ch')F.flag='Champion change';syncFilters();page=0;location.hash='accounts'});
 }
-let briefClaude=false;
 function rulesBrief(){
   const p1=accounts.filter(a=>a.P==='P1'),cnt={};
   p1.forEach(a=>a.flags.filter(f=>f.sev>0).forEach(f=>cnt[f.label]=(cnt[f.label]||0)+1));
@@ -602,15 +594,6 @@ function rulesBrief(){
   return `<p>The most common trigger in the P1 group is <b>${esc(top[0]?top[0][0].toLowerCase():'none')}</b> (${top[0]?top[0][1]:0} accounts)${top[1]?`, followed by ${esc(top[1][0].toLowerCase())} (${top[1][1]})`:''}. Batch those conversations where you can.</p>
   <p>${ren.length?`${ren.length} renewal${ren.length>1?'s':''} inside 60 days score under 55. The largest is ${esc(ren[0].name)} at ${money(ren[0].arr)}, renewing ${fmtD(ren[0].renewal)}.`:'No renewal inside 60 days scores under 55.'} ${pat.length?`${pat.length} accounts renewing within six months show both a usage drop and late payment, which is worth raising with the AEs this week.`:''}</p>
   <p>Largest P1 accounts: ${big.map(a=>`${esc(a.name)} (${money(a.arr)})`).join(', ')}.</p>`}
-function renderBriefBtn(){const b=$('#briefBtn');b.hidden=!(engine==='claude'&&SAMPLE)}
-$('#briefBtn').onclick=async()=>{
-  const b=$('#briefBtn');b.disabled=true;$('#brief').innerHTML='<p><span class="spin"></span>Claude is reading the top 25 accounts</p>';
-  const top=[...accounts].sort((x,y)=>y.pri-x.pri).slice(0,25).map(compact);
-  try{const v=await SAMPLE(`You write a Monday-morning brief for an onboarding specialist who manages about 1,500 B2B accounts. Below are the 25 highest-priority accounts with health scores (0-100), touch tier, lifecycle stage, ARR and risk flags. Write 3 short paragraphs in plain, direct language like an experienced customer success lead: what pattern stands out, which 3 to 5 accounts to call first and why, and one thing to raise with the account executives. No headings, no bullet points, no em dashes, no hype words. Under 170 words.\n\nAccounts:\n${JSON.stringify(top)}`,{modelTier:'default'});
-    briefClaude=true;$('#brief').innerHTML=String(v.text||'').split(/\n\s*\n/).filter(Boolean).map(p=>`<p>${esc(p.trim())}</p>`).join('')+'<p class="src">Written by Claude from the current scores. Check names and figures against the account before acting.</p>'}
-  catch(e){$('#brief').innerHTML=rulesBrief();toast(e&&e.code==='rate_limited'?'Claude is busy, try again in a minute':'Claude could not write the brief, showing the rules version')}
-  b.disabled=false};
-
 /* ---------- Accounts ---------- */
 const F={q:'',band:'',tier:'',stage:'',pri:'',flag:''};let sortK='pri',sortD=-1,page=0;const PS=50;
 const COLS=[['name','Account'],['stage','Stage'],['arr','ARR'],['score','Health'],['delta','30 days'],['tier','Tier'],['pri','Priority'],['rd','Renews'],['flag','Top flag']];
@@ -636,58 +619,32 @@ $('#pprev').onclick=()=>{page--;renderAccounts()};$('#pnext').onclick=()=>{page+
 $('#bulkPlan').onclick=()=>{const before=plan.length;let n=0;for(const a of filtered().filter(a=>a.P==='P1'&&!inPlan(a.id)).slice(0,40)){schedule(a,planFor(a).filter(s=>s.d<=14));n++}savePlan();const snap=plan.slice(0,before);toast(n?`Added ${n} accounts to the plan`:'All P1 accounts in view are already planned',n?()=>{plan=snap;savePlan();renderAll()}:null);renderAll()};
 
 /* ---------- Drawer ---------- */
-function compact(a){return{name:a.name,stage:STAGES[a.stage],arr:a.arr,health:a.score,band:a.band.n,tier:TIERS[a.tier],priority:a.P,trend30d:a.delta,renewsInDays:a.rd,goLiveTarget:iso(a.goLive),daysBehindPlan:a.behind,
-  salesforce:a.has.sf?{openCases:a.cases,sev1Escalations90d:a.esc,latestNPS:a.nps,championChanged:a.champ,daysSinceContact:a.lastContact}:'not imported',
-  gainsight:a.has.gs?{seats:a.seats,activeUsers30d:a.active,featureAdoptionPct:a.feat,loginTrendPct:a.trend}:'not imported',
-  sap:a.has.sap?{daysPastDue:a.dpd,overdueUSD:a.overdue,creditBlock:a.hold,orderTrendPct:a.orderTrend}:'not imported',
-  ruleFlags:a.flags.map(f=>f.label)}}
 function openDrawer(id){const a=byId.get(id);if(!a)return;openId=id;renderDrawer(a);$('#drawer').hidden=false;$('#scrim').hidden=false;$('#drawer').focus()}
 function closeDrawer(){openId=null;$('#drawer').hidden=true;$('#scrim').hidden=true}
 $('#scrim').onclick=closeDrawer;
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('#modal').hidden)$('#modal').hidden=true;else closeDrawer()}});
 const sevName=s=>['Positive','Low','Medium','High'][s];
 function renderDrawer(a){
-  const u=a.seats?Math.round(a.active/a.seats*100):0,c=aiCache[a.id];
+  const u=a.seats?Math.round(a.active/a.seats*100):0;
   const sig=[
     ['Salesforce',a.has.sf,[['Open cases',a.cases],['Sev 1 escalations, 90 days',a.esc],['Latest NPS',a.nps??'No survey yet'],['Champion',a.champ?`Changed, now ${a.contact}`:a.contact],['Last contact',a.lastContact+' days ago'],['Account executive',a.ae]]],
     ['Gainsight',a.has.gs,[['Active seats',`${a.active} of ${a.seats} (${u}%)`],['Feature adoption',a.feat+'%'],['Login trend, 30 days',(a.trend>0?'+':'')+a.trend+'%']]],
     ['SAP',a.has.sap,[['Days past due',a.dpd||'Current'],['Overdue amount',money(a.overdue)],['Credit block',a.hold?'Yes':'No'],['Order value trend',(a.orderTrend>0?'+':'')+a.orderTrend+'% QoQ']]]];
-  const steps=c&&c.plan?c.plan.map(s=>({d:s.day,ch:s.channel,act:s.action,h:s.hours})):planFor(a);
+  const steps=planFor(a);
   $('#drawer').innerHTML=`<div class="dtop"><div><h2>${esc(a.name)}</h2><div class="ids"><span>SF <b>${esc(a.sfId)}</b></span>${a.gsid?`<span>GS <b>${esc(a.gsid.slice(0,12))}…</b></span>`:''}${a.sapNo?`<span>SAP <b>${esc(a.sapNo)}</b></span>`:''}</div></div><button class="x" id="dClose" aria-label="Close">×</button></div>
   <div class="steps">${STAGES.map((s,i)=>`<i class="${i<a.stage?'on':i===a.stage?'cur':''}" title="${s}"></i>`).join('')}</div>
   <div class="stepl"><span>${esc(STAGES[a.stage])} · ${PHASE(a.stage)} phase</span><span>${a.stage<=4?'Go-live '+fmtD(a.goLive):'Renews '+fmtD(a.renewal)}</span></div>
   <div class="big"><div class="n" style="color:${BCOL[a.band.k]}">${a.score}</div><div class="m"><b>${a.band.n}</b>, ${TIERS[a.tier]} tier<br>${a.delta>0?'Up '+a.delta:a.delta<0?'Down '+(-a.delta):'No change'} over 30 days · <span class="pill p${a.P}">${a.P}</span> priority ${a.pri}<br>${money(a.arr)} ARR, ${a.term}-month term, renews in ${a.rd} days${a.partial?'<br>Partial: not every system has reported':''}</div></div>
   <div class="cmp">${COMPS.map(k=>{const v=a.comp[k.k];return `<div><span><b style="color:var(--ink);font-weight:600">${k.n}</b> · ${k.src} · weight ${W[k.k]}</span><b>${v==null?'n/a':Math.round(v)}</b><span class="bar"><i style="width:${v??0}%;background:${v==null?'transparent':BCOL[bandOf(v).k]}"></i></span></div>`}).join('')}</div>
-  <div class="dsec"><h3>AI read ${engine==='claude'&&SAMPLE?`<button class="btn sm" id="askC">${c?'Ask again':'Ask Claude'}</button>`:''}</h3><div class="ai" id="aibox">${aiBox(a,c)}</div></div>
+  <div class="dsec"><h3>Risk read</h3><div class="ai">${ruleBox(a)}</div></div>
   <div class="dsec"><h3>Recommended touches <button class="btn sm pri" id="addPlan">${inPlan(a.id)?'Add again':'Add to plan'}</button></h3><ul class="pl">${steps.map(s=>`<li><span>${s.d===0?'Today':'Day '+s.d}</span><b>${esc(s.ch)}</b><span style="color:var(--ink)">${esc(s.act)}</span></li>`).join('')}</ul>${inPlan(a.id)?`<p class="note">Next scheduled touch: ${esc(fmtD(pdate(nextTouch(a))))}</p>`:''}</div>
   <div class="dsec"><h3>Signals by source</h3>${sig.map(([n,ok,rows])=>`<p class="note" style="margin:10px 0 6px">${n}${ok?` · updated ${fmtD(a.mod[n==='Salesforce'?'sf':n==='Gainsight'?'gs':'sap'])}`:' · not imported yet'}</p>${ok?`<div class="sig">${rows.map(r=>`<div><span>${esc(r[0])}</span><b>${esc(r[1])}</b></div>`).join('')}</div>`:''}`).join('')}</div>
   <div class="dsec"><h3>Notes</h3><textarea class="notes" id="noteBox" placeholder="Call notes, context from the handoff, anything the next person should know">${esc(notes[a.sfId]||'')}</textarea></div>`;
   $('#dClose').onclick=closeDrawer;
   $('#noteBox').oninput=e=>{notes[a.sfId]=e.target.value;store.set('notes',notes)};
   $('#addPlan').onclick=()=>{const before=plan.slice();schedule(a,steps.filter(s=>s.d<=21));savePlan();renderAll();renderDrawer(a);toast(`${a.name} added to the plan`,()=>{plan=before;savePlan();renderAll();if(openId===a.id)renderDrawer(a)})};
-  const ask=$('#askC');if(ask)ask.onclick=()=>askClaude(a);
 }
-function aiBox(a,c){
-  if(c&&c.loading)return '<p><span class="spin"></span>Claude is reviewing this account</p>';
-  if(c&&c.err)return `<p>${esc(c.err)}</p>`+ruleBox(a);
-  if(c)return `<div class="who"><span>Claude review</span><span class="pill p${esc(c.priority)}">${esc(c.priority)}</span></div><p><b>${esc(c.headline)}</b></p><p>${esc(c.read)}</p><div class="fl">${(c.flags||[]).map(f=>`<div><span class="sev s${{high:3,medium:2,low:1,positive:0}[f.severity]??1}">${esc(f.severity)}</span><span><b>${esc(f.label)}</b>. ${esc(f.why)}</span></div>`).join('')}</div><p class="note">Rules engine said ${a.P} with ${a.flags.length} flag${a.flags.length===1?'':'s'}.</p>`;
-  return ruleBox(a)}
-function ruleBox(a){return `<div class="who"><span>Rules engine</span><span>${engine==='claude'&&SAMPLE?'Ask Claude for a written review':''}</span></div><p>${esc(a.summary)}</p>${a.flags.length?`<div class="fl">${a.flags.map(f=>`<div><span class="sev s${f.sev}">${sevName(f.sev)}</span><span><b>${esc(f.label)}</b>. ${esc(f.why)}</span></div>`).join('')}</div>`:''}<p class="note" style="margin-top:12px">Lead with: ${esc(a.lead)}</p>`}
-async function askClaude(a){
-  aiCache[a.id]={loading:true};if(openId===a.id)renderDrawer(a);
-  const prompt=`You are reviewing one B2B customer account for an onboarding specialist who manages about 1,500 accounts across handoff, onboarding, go-live, adoption and renewal. Use only the data below. Write like an experienced CSM writing notes for themselves: short, specific, plain sentences, no hype, no em dashes.
-Return JSON only, with this shape:
-{"priority":"P1" or "P2" or "P3","headline":"under 14 words","read":"2 or 3 sentences on what is going on and the churn risk","flags":[{"label":"2 or 3 words","severity":"high" or "medium" or "low" or "positive","why":"one sentence citing the data"}],"plan":[{"day":0,"channel":"Call" or "Email" or "Exec" or "Session" or "Internal" or "Review" or "Renewal" or "Webinar","action":"one sentence","hours":0.5}]}
-The plan has 3 to 5 touches over the next 21 days, matched to the touch tier.
-Account data:
-${JSON.stringify(compact(a))}`;
-  try{const v=await SAMPLE.json(prompt,{modelTier:'default'});
-    if(!v||!/^P[123]$/.test(v.priority)||!Array.isArray(v.plan))throw new Error('shape');
-    v.plan=v.plan.filter(s=>Number.isFinite(+s.day)&&s.action).map(s=>({day:Math.max(0,Math.min(30,Math.round(+s.day))),channel:String(s.channel||'Call'),action:String(s.action),hours:Math.max(.05,Math.min(2,+s.hours||.5))}));
-    aiCache[a.id]=v}
-  catch(e){aiCache[a.id]={err:e&&e.code==='rate_limited'?'Claude is busy right now. Showing the rules read; try again in a minute.':e&&e.code==='not_granted'?'Live Claude was not allowed for this page. Showing the rules read.':'Claude did not return a usable review. Showing the rules read.'}}
-  if(openId===a.id)renderDrawer(a)}
-
+function ruleBox(a){return `<p>${esc(a.summary)}</p>${a.flags.length?`<div class="fl">${a.flags.map(f=>`<div><span class="sev s${f.sev}">${sevName(f.sev)}</span><span><b>${esc(f.label)}</b>. ${esc(f.why)}</span></div>`).join('')}</div>`:''}<p class="note" style="margin-top:12px">Lead with: ${esc(a.lead)}</p>`}
 /* ---------- Plan ---------- */
 function renderPlan(){
   $('#cap').value=cap;
@@ -811,9 +768,7 @@ function renderModel(){
   $('#rules').innerHTML=RU.map(r=>{const c=accounts.filter(a=>a.flags.some(f=>f.label===r[0])).length;return `<li><b>${r[0]}${r[0]==='Priority'?'':` <span class="bl" style="display:inline;font-size:13px">${fmtN(c)} accounts</span>`}</b><span>${r[1]}</span></li>`}).join('')}
 $('#resetW').onclick=()=>{const before={...W};W={...DEFW};store.set('weights',W);recompute();renderAll();toast('Weights reset',()=>{W=before;store.set('weights',W);recompute();renderAll()})};
 
-/* ---------- engine toggle & routing ---------- */
-const setEngine=e=>{engine=e;$('#engRules').setAttribute('aria-pressed',e==='rules');$('#engClaude').setAttribute('aria-pressed',e==='claude');renderBriefBtn();if(openId)renderDrawer(byId.get(openId));if(e==='claude')toast('Claude mode: open any account and choose Ask Claude')};
-$('#engRules').onclick=()=>setEngine('rules');$('#engClaude').onclick=()=>{if(SAMPLE)setEngine('claude')};
+/* ---------- routing ---------- */
 const VIEWS=['today','accounts','plan','sources','model'];
 function route(){const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'today';VIEWS.forEach(x=>$('#v-'+x).hidden=x!==v);$$('#nav a').forEach(a=>a.toggleAttribute('aria-current',a.getAttribute('href')==='#'+v));$$('#nav a').forEach(a=>{if(a.hasAttribute('aria-current'))a.setAttribute('aria-current','page')});renderView(v);scrollTo(0,0)}
 function renderView(v){({today:renderToday,accounts:renderAccounts,plan:renderPlan,sources:renderSources,model:renderModel})[v]()}
